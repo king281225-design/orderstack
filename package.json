@@ -64,6 +64,11 @@
     "tesseract.js@7.0.0": true
   },
   "overrides": {
-    "mariadb": "3.5.5"
+    "mariadb": "3.5.5",
+    "cross-spawn": "7.1.2",
+    "flatted": "3.5.1",
+    "mysql2": "3.26.0",
+    "axios": "1.21.1",
+    "effect": "3.22.6"
   }
 }
