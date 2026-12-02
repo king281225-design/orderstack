@@ -33,8 +33,10 @@ export function BhojSetuLogo({
     <Image
       src="/brand/site-logo.png"
       alt="BhojSetu"
-      width={2172}
-      height={724}
+      // Declared at the rendered size (source is 2172x724, 3:1) so the srcset
+      // offers 1x/2x of what's shown rather than 1920/3840px copies.
+      width={height * 3}
+      height={height}
       priority={priority}
       style={{ height, width: "auto" }}
       className={className}
@@ -53,8 +55,11 @@ export function BhojSetuFrontPageLogo({
     <Image
       src="/brand/front-page-logo.png"
       alt="BhojSetu — good food brings people together"
-      width={1254}
-      height={1254}
+      // Declared at the rendered size (source is 1254x1254, square) so the
+      // srcset is 1x/2x of the displayed width — declaring the source size
+      // made browsers download a 3840px copy for a 260px hero logo.
+      width={width}
+      height={width}
       priority
       style={{ width, height: "auto" }}
       className={className}

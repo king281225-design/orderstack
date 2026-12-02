@@ -18,7 +18,11 @@ export function GoogleAnalytics() {
 
   return (
     <>
-      <Script src={`https://www.googletagmanager.com/gtag/js?id=${id}`} strategy="afterInteractive" />
+      {/* gtag.js itself (~1.2s of main-thread work on a throttled phone) loads
+          after the page is fully loaded. The tiny inline stub below still runs
+          early, so every gtag() call made before then is queued in dataLayer
+          and sent once gtag.js arrives — no page views or events are lost. */}
+      <Script src={`https://www.googletagmanager.com/gtag/js?id=${id}`} strategy="lazyOnload" />
       <Script id="ga4-init" strategy="afterInteractive">
         {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}

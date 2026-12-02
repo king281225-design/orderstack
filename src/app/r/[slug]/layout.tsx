@@ -10,6 +10,7 @@ import { WaiterCallButton } from "@/components/storefront/waiter-call-button";
 import { StorefrontFooter } from "@/components/storefront/storefront-footer";
 import { tenantHasFeature } from "@/lib/plans";
 import { Snowfall } from "@/components/storefront/christmas/snowfall";
+import { AfterInteraction } from "@/components/christmas/after-interaction";
 import { SpinEntryPoint } from "@/components/storefront/christmas/spin-entry-point";
 import { SantaLoader } from "@/components/storefront/christmas/santa-loader";
 import { XmasDivider } from "@/components/christmas/xmas-divider";
@@ -63,7 +64,11 @@ export default async function StorefrontLayout({
         }}
         className={`flex min-h-screen flex-col bg-[var(--brand-accent)] ${christmasOn ? "christmas-theme" : ""}`}
       >
-        {christmasOn && <Snowfall />}
+        {christmasOn && (
+          <AfterInteraction>
+            <Snowfall />
+          </AfterInteraction>
+        )}
         {christmasOn && <SantaLoader />}
         {/* Depth via a gradient + shadow derived from the tenant's own colorPrimary
             (color-mix, not a hardcoded color) rather than a flat fill — richer

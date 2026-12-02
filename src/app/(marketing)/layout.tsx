@@ -5,6 +5,7 @@ import { WebMcpTools } from "@/components/marketing/webmcp-tools";
 import { getContact, getOverview, getPricing, searchFaq, PUBLIC_PAGES } from "@/lib/agent-info";
 import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal";
 import { Snowfall } from "@/components/storefront/christmas/snowfall";
+import { AfterInteraction } from "@/components/christmas/after-interaction";
 import { XmasSkyline } from "@/components/christmas/xmas-skyline";
 
 // The seasonal running banner. The greeting repeats between the product
@@ -42,7 +43,9 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
       </a>
       {CHRISTMAS_THEME_ENABLED && (
         <>
-          <Snowfall />
+          <AfterInteraction>
+            <Snowfall />
+          </AfterInteraction>
           <div className="xmas-top-banner overflow-hidden py-2 text-xs font-semibold tracking-wide sm:text-sm" role="marquee" aria-label="Seasonal announcement">
             {/* The track is rendered twice so the loop point is seamless; the longer message list needs a slower duration than the 22s default to keep the same reading speed. */}
             <div className="animate-marquee flex w-max gap-12 whitespace-nowrap" style={{ animationDuration: "48s" }}>
