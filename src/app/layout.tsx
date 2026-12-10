@@ -7,6 +7,7 @@ import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { AnalyticsClickDelegate } from "@/components/analytics/analytics-click-delegate";
 import { AnalyticsPageviewTracker } from "@/components/analytics/analytics-pageview-tracker";
 import { InternalTrafficFlag } from "@/components/analytics/internal-traffic-flag";
+import { FxActivator } from "@/components/fx-activator";
 import { SITE_URL, SITE_NAME, ORG_JSON_LD_ID } from "@/lib/site";
 import {
   WHATSAPP_URL,
@@ -104,6 +105,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         {children}
         <GoogleAnalytics />
+        <FxActivator />
         <AnalyticsClickDelegate />
         <Suspense fallback={null}>
           <AnalyticsPageviewTracker />

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { StaticSantaFallback } from "@/components/storefront/christmas/static-santa-fallback";
+import { onFirstInteraction } from "@/lib/first-interaction";
 
 const SantaScene = dynamic(() => import("@/components/storefront/christmas/santa-scene"), {
   ssr: false,
@@ -10,9 +11,6 @@ const SantaScene = dynamic(() => import("@/components/storefront/christmas/santa
 });
 
 type Mode = "pending" | "3d" | "fallback";
-
-/** Events that count as "the visitor is actually using the page". */
-const INTERACTION_EVENTS = ["pointerdown", "keydown", "touchstart", "scroll", "wheel"] as const;
 
 /**
  * Only ever rendered when the "christmasCampaign" feature is on for this
@@ -64,18 +62,13 @@ export function SantaLoader({ contentWidthPx }: { contentWidthPx?: number }) {
       }
       setMode(hasWebGL ? "3d" : "fallback");
     };
-    const onInteract = () => {
-      removeListeners();
+    const removeListeners = onFirstInteraction(() => {
       if (typeof window.requestIdleCallback === "function") {
         idleHandle = window.requestIdleCallback(decide, { timeout: 2000 });
       } else {
         idleHandle = window.setTimeout(decide, 300);
       }
-    };
-    const removeListeners = () => {
-      for (const ev of INTERACTION_EVENTS) window.removeEventListener(ev, onInteract);
-    };
-    for (const ev of INTERACTION_EVENTS) window.addEventListener(ev, onInteract, { once: true, passive: true });
+    });
 
     return () => {
       cancelled = true;

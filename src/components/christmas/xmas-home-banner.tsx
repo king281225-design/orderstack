@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { XmasDivider } from "@/components/christmas/xmas-divider";
 import { DEMO_STOREFRONT_SLUG } from "@/lib/contact";
+import { onFirstInteraction } from "@/lib/first-interaction";
 
 // Fixed, hand-placed positions (not random) so server and client render the
 // same markup. [left%, top%, sizePx, delaySeconds]
@@ -52,10 +53,18 @@ export function XmasHomeBanner() {
   useEffect(() => {
     const tick = () => setNow(Date.now());
     const first = setTimeout(tick, 0);
-    const id = setInterval(tick, 1000);
+    // The per-second tick only starts once the visitor interacts: a digit
+    // changing every second keeps the first screen from ever settling, which
+    // PageSpeed's Speed Index penalises. Until then it shows the time left at load.
+    let id: ReturnType<typeof setInterval> | undefined;
+    const stopWaiting = onFirstInteraction(() => {
+      tick();
+      id = setInterval(tick, 1000);
+    });
     return () => {
       clearTimeout(first);
-      clearInterval(id);
+      stopWaiting();
+      if (id !== undefined) clearInterval(id);
     };
   }, []);
 

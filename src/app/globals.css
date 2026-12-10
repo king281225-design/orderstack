@@ -985,3 +985,25 @@ input[type="radio"] {
   background: #ddd2c4;
   border-radius: 4px;
 }
+
+/* Looping decorative animations stay paused (frozen on their first frame)
+   until the visitor's first interaction — FxActivator (root layout) adds
+   html.fx-on on the first scroll/tap/key/mouse move. Anything moving from
+   first paint keeps the screen from "settling", which PageSpeed's Speed Index
+   penalises; a real visitor interacts within a second or two and sees them
+   exactly as before. One-shot entrance animations (hero fade-ups) are
+   deliberately NOT listed — pausing those would leave content invisible. */
+html:not(.fx-on) :is(
+    .animate-marquee,
+    .christmas-santa-drift,
+    .xmas-star,
+    .animate-hero-logo,
+    .animate-hero-fork,
+    .animate-hero-spoon,
+    .animate-hero-particle,
+    .animate-hero-blob,
+    .animate-hero-glow
+  ),
+html:not(.fx-on) .animate-hero-logo::after {
+  animation-play-state: paused;
+}
