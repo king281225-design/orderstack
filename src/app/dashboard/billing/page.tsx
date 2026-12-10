@@ -1,7 +1,8 @@
 import { requireOwnerSession } from "@/lib/auth";
-import { getTenantById } from "@/lib/data/tenants";
+import { getTenantById, syncLapsedSubscription } from "@/lib/data/tenants";
 import { isRazorpayConfigured, getRazorpayKeyId } from "@/lib/payments/razorpay";
-import { PLAN_DEFINITIONS, getAnnualPricing } from "@/lib/plans";
+import { PLAN_DEFINITIONS, getAnnualPricing, paidAccessEnd } from "@/lib/plans";
+import { nowMs } from "@/lib/time";
 import { formatINR } from "@/lib/money";
 import { PlanCards } from "@/components/billing/plan-cards";
 import { cancelSubscriptionAction } from "@/app/dashboard/billing/actions";
@@ -26,6 +27,7 @@ export default async function BillingPage({
   searchParams: Promise<{ trialExpired?: string }>;
 }) {
   const session = await requireOwnerSession();
+  await syncLapsedSubscription(session.tenantId);
   const tenant = await getTenantById(session.tenantId);
   if (!tenant) return null;
 
@@ -33,7 +35,20 @@ export default async function BillingPage({
   const plan = PLAN_DEFINITIONS[tenant.planTier];
   const razorpayReady = isRazorpayConfigured();
   const keyId = getRazorpayKeyId();
-  const isActive = tenant.subscriptionStatus === "ACTIVE";
+  const now = nowMs();
+  const accessEnd = paidAccessEnd(tenant, now);
+  const hasPaidTime = accessEnd !== undefined;
+  const dateOver = Boolean(tenant.paidUntil && tenant.paidUntil.getTime() <= now);
+  // A one-time payment doesn't renew itself, so offer the plans as soon as its date passes;
+  // a running Razorpay subscription gets the grace days to charge first.
+  const isActive =
+    tenant.subscriptionStatus === "ACTIVE" && hasPaidTime && (!dateOver || Boolean(tenant.razorpaySubscriptionId));
+  const paidUntilText = tenant.paidUntil?.toLocaleDateString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
   const welcomeCouponEligible = !tenant.welcomeCouponRedeemedAt && !isActive;
 
   return (
@@ -41,14 +56,15 @@ export default async function BillingPage({
       <h2 className="text-lg font-semibold text-gray-900">Billing</h2>
 
       {/* src/proxy.ts redirects here once the free trial (7 days since the
-          tenant was created, see getTenantTrialStatus) has run out on an
-          unpaid tenant. isActive is impossible while trialExpired is set
-          (the proxy skips a genuinely ACTIVE tenant), but keeping the check
-          means an owner who resolves it mid-page-load, e.g. by paying in
+          tenant was created) or a paid period has run out. Checking
+          hasPaidTime means an owner who resolves it mid-page-load, e.g. by paying in
           another tab, never sees a stale warning. */}
-      {trialExpired === "1" && !isActive && (
+      {trialExpired === "1" && !hasPaidTime && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Your 7-day free trial has ended. Subscribe to a plan below to keep using the dashboard.
+          {paidUntilText && dateOver
+            ? `Your paid period ended on ${paidUntilText}.`
+            : "Your 7-day free trial has ended."}{" "}
+          Subscribe to a plan below to keep using the dashboard.
         </div>
       )}
 
@@ -60,13 +76,18 @@ export default async function BillingPage({
             ? `${formatINR(getAnnualPricing(tenant.planTier).renewalCents)} / year (renews${tenant.paidUntil ? ` ${tenant.paidUntil.toLocaleDateString("en-IN")}` : ""})`
             : `${formatINR(plan.priceCents)} / month`}
         </p>
-        {/* isActive means this tenant actually paid for this tier via the flow below (or the webhook
-            confirmed it) — anything else is just the unpaid STARTER default or a platform override,
-            never implied to be a paid entitlement. */}
+        {/* Only a tenant with a Razorpay subscription is told it is billed automatically; an unpaid
+            STARTER default is never implied to be a paid entitlement. */}
         <p className="mt-2 text-xs text-gray-400">
           {isActive
-            ? "Billed automatically via Razorpay."
-            : "Not an active paid subscription — either the default for a new restaurant, or set manually by the platform. Subscribe below to pay for it yourself."}
+            ? tenant.razorpaySubscriptionId
+              ? "Billed automatically via Razorpay."
+              : paidUntilText
+                ? `Paid until ${paidUntilText}.`
+                : "Access given by the platform."
+            : hasPaidTime && paidUntilText
+              ? `Paid until ${paidUntilText}. Subscribe below to continue after that.`
+              : "Not an active paid subscription — either the default for a new restaurant, or set manually by the platform. Subscribe below to pay for it yourself."}
         </p>
       </section>
 

@@ -9,7 +9,7 @@ import { AccessSelect, StatusSelect, ManageSelect, TrialDaysSelect } from "@/com
 import { formatDate, timeAgo, paidUntilNote } from "@/components/super-admin/format";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { nowMs } from "@/lib/time";
-import { PLAN_DEFINITIONS, PLAN_TIERS, parseFeatureOverrides } from "@/lib/plans";
+import { PLAN_DEFINITIONS, PLAN_TIERS, parseFeatureOverrides, trialState } from "@/lib/plans";
 import type { PlanTier } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -263,11 +263,12 @@ export default async function SuperAdminPage({ searchParams }: { searchParams: P
                         <AccessSelect
                           tenantId={t.id}
                           subscriptionStatus={t.subscriptionStatus}
+                          paidUntil={t.paidUntil}
                           createdAt={t.createdAt}
                           now={now}
                           trialDays={t.trialDays}
                         />
-                        {t.subscriptionStatus !== "ACTIVE" && <TrialDaysSelect tenantId={t.id} trialDays={t.trialDays} />}
+                        {trialState(t, now).kind !== "full" && <TrialDaysSelect tenantId={t.id} trialDays={t.trialDays} />}
                         {t.subscriptionStatus === "ACTIVE" && (
                           <div className="text-xs text-gray-400">
                             {t.razorpaySubscriptionId ? "via Razorpay" : t._count.subscriptionPurchases > 0 ? "one-time payment" : "manual"}

@@ -17,20 +17,45 @@ export function trialMsFor(trialDays: number | null | undefined): number {
   return days * 24 * 60 * 60 * 1000;
 }
 
+/** How long after paidUntil a paid tenant keeps the dashboard, so a late renewal doesn't lock them out. */
+export const PAID_GRACE_DAYS = 3;
+
+export type AccessFields = {
+  createdAt: Date;
+  subscriptionStatus: string;
+  paidUntil: Date | null;
+  trialDays?: number | null;
+};
+
 /**
- * Where a tenant stands against the free trial (same rule src/proxy.ts and
- * the owner dashboard use): a paid/overridden tenant (subscriptionStatus
- * ACTIVE) has no trial clock; otherwise it runs trialMsFor(trialDays) from
- * createdAt.
+ * When a tenant's paid access ends: null = paid with no end date (ACTIVE and no
+ * paidUntil — a manual "Full access"), undefined = no paid access at all.
+ * A cancelled subscription keeps what was paid for, with no grace on top.
+ * NONE ignores paidUntil, so the super-admin's "Normal" still removes access.
+ */
+export function paidAccessEnd(
+  { subscriptionStatus, paidUntil }: Pick<AccessFields, "subscriptionStatus" | "paidUntil">,
+  now: number,
+): Date | null | undefined {
+  if (subscriptionStatus === "NONE") return undefined;
+  if (!paidUntil) return subscriptionStatus === "ACTIVE" ? null : undefined;
+  const graceDays = subscriptionStatus === "CANCELLED" ? 0 : PAID_GRACE_DAYS;
+  const endsAt = new Date(paidUntil.getTime() + graceDays * 86_400_000);
+  return endsAt.getTime() > now ? endsAt : undefined;
+}
+
+/**
+ * The one dashboard access rule, used by src/proxy.ts, the owner dashboard and
+ * super-admin: paid access (see paidAccessEnd), else the free trial counted
+ * from createdAt, else locked.
  */
 export function trialState(
-  createdAt: Date,
-  subscriptionStatus: string,
+  tenant: AccessFields,
   now: number,
-  trialDays?: number | null,
-): { kind: "full" } | { kind: "trial"; daysLeft: number } | { kind: "ended" } {
-  if (subscriptionStatus === "ACTIVE") return { kind: "full" };
-  const msLeft = createdAt.getTime() + trialMsFor(trialDays) - now;
+): { kind: "full"; endsAt: Date | null } | { kind: "trial"; daysLeft: number } | { kind: "ended" } {
+  const endsAt = paidAccessEnd(tenant, now);
+  if (endsAt !== undefined) return { kind: "full", endsAt };
+  const msLeft = tenant.createdAt.getTime() + trialMsFor(tenant.trialDays) - now;
   return msLeft > 0 ? { kind: "trial", daysLeft: Math.ceil(msLeft / 86_400_000) } : { kind: "ended" };
 }
 

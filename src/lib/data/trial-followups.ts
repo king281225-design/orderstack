@@ -117,7 +117,7 @@ export async function runTrialFollowUps(opts: {
         prisma.order.count({ where: { tenantId: t.id } }),
         createTrialUnsubscribeToken(t.id),
       ]);
-      const state = trialState(t.createdAt, "NONE", now.getTime(), t.trialDays);
+      const state = trialState({ ...t, subscriptionStatus: "NONE", paidUntil: null }, now.getTime());
       const ok = await sendTrialFollowUpEmail({
         to: ownerEmail,
         step: step.id,
@@ -183,7 +183,7 @@ export async function listFollowUpOverview(): Promise<{ rows: FollowUpRow[]; pai
   const nowMs = Date.now();
 
   const rows = tenants.map((t): FollowUpRow => {
-    const st = trialState(t.createdAt, "NONE", nowMs, t.trialDays);
+    const st = trialState({ ...t, subscriptionStatus: "NONE", paidUntil: null }, nowMs);
     const done = t.trialFollowUpStep >= TRIAL_FOLLOW_UP_STEPS.length;
     const state: FollowUpRow["state"] = t.trialFollowUpsStoppedAt ? "STOPPED" : done ? "COMPLETED" : "ACTIVE";
     return {

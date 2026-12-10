@@ -3,7 +3,7 @@ import { verifySessionToken } from "@/lib/auth";
 import { getTenantByCustomDomain, getTenantTrialStatus } from "@/lib/data/tenants";
 import { isSessionStillActive } from "@/lib/data/sessions";
 import { verifyActiveStoreAccess } from "@/lib/data/business";
-import { trialMsFor } from "@/lib/plans";
+import { trialState } from "@/lib/plans";
 
 const COOKIE_NAME = "os_session";
 
@@ -12,9 +12,8 @@ const COOKIE_NAME = "os_session";
 // getTenantTrialStatus's comment) before being forced to /dashboard/billing
 // to actually subscribe. Applies to owners/staff only — the public
 // storefront (/r/<slug>, a restaurant's own customers) is never gated by
-// this. Restaurants the platform's own subscriptionStatus already marks
-// ACTIVE (i.e. genuinely paid, by any tier) are exempt for as long as that
-// stays true.
+// this. Paid restaurants are exempt until their paid period (plus grace) runs
+// out — see trialState in src/lib/plans.ts.
 const BILLING_PATH = "/dashboard/billing";
 
 // Paths a custom domain should never be rewritten for — real top-level app
@@ -110,11 +109,7 @@ export async function proxy(request: NextRequest) {
   if (isDashboard && session && !session.impersonatorId && (session.role === "OWNER" || session.role === "STAFF") && session.tenantId) {
     if (pathname !== BILLING_PATH && !pathname.startsWith(`${BILLING_PATH}/`)) {
       const tenant = await getTenantTrialStatus(session.tenantId);
-      if (
-        tenant &&
-        tenant.subscriptionStatus !== "ACTIVE" &&
-        Date.now() - tenant.createdAt.getTime() > trialMsFor(tenant.trialDays)
-      ) {
+      if (tenant && trialState(tenant, Date.now()).kind === "ended") {
         return NextResponse.redirect(new URL(`${BILLING_PATH}?trialExpired=1`, request.url));
       }
     }

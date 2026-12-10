@@ -30,8 +30,9 @@ export function toDateInput(d: Date): string {
 
 /** How far off a paid-until date is: text + a tone the caller maps to a colour. */
 export function paidUntilNote(d: Date, now: number): { text: string; tone: "ok" | "soon" | "expired" } {
-  const days = Math.ceil((d.getTime() - now) / 86_400_000);
-  if (days < 0) return { text: `Expired ${-days}d ago`, tone: "expired" };
+  const msLeft = d.getTime() - now;
+  if (msLeft <= 0) return { text: `Expired ${Math.max(1, Math.ceil(-msLeft / 86_400_000))}d ago`, tone: "expired" };
+  const days = Math.ceil(msLeft / 86_400_000);
   if (days <= 7) return { text: `Renews in ${days}d`, tone: "soon" };
   return { text: `Paid until ${formatDate(d)}`, tone: "ok" };
 }

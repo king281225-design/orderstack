@@ -12,7 +12,7 @@ import { listOrdersForTenant } from "@/lib/data/orders";
 import { listPendingWaiterCalls } from "@/lib/data/waiter-calls";
 import { acknowledgeWaiterCallAction, dismissOnboardingAction, toggleOpenAction } from "@/app/dashboard/actions";
 import { logoutAction } from "@/app/logout/actions";
-import { tenantHasFeature, trialMsFor } from "@/lib/plans";
+import { tenantHasFeature, trialState } from "@/lib/plans";
 import { listAccessibleStores } from "@/lib/data/business";
 import { switchStoreAction } from "@/app/dashboard/business/actions";
 import { StoreSwitcher } from "@/components/business/store-switcher";
@@ -44,11 +44,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const isOwner = session.role === "OWNER";
   const menuDone = isOwner ? await hasAnyMenuItems(session.tenantId) : true;
   const brandingDone = Boolean(tenant.logoUrl || tenant.tagline);
-  const trialMsLeft = tenant.createdAt.getTime() + trialMsFor(tenant.trialDays) - nowMs();
-  const trialDaysLeft =
-    isOwner && tenant.subscriptionStatus !== "ACTIVE" && trialMsLeft > 0
-      ? Math.max(0, Math.ceil(trialMsLeft / 86_400_000))
-      : null;
+  const access = trialState(tenant, nowMs());
+  const trialDaysLeft = isOwner && access.kind === "trial" ? access.daysLeft : null;
   // Nav visibility follows the tenant's plan tier, with the super-admin's
   // per-tenant feature overrides layered on top (src/lib/plans.ts) — Kitchen
   // is also gated even though staff can otherwise reach it, since it's a

@@ -126,6 +126,11 @@ export async function createRazorpaySubscription(planId: string, totalCount: num
   });
 }
 
+/** The subscription's current state as Razorpay holds it (status, current_end in unix seconds). */
+export async function fetchRazorpaySubscription(subscriptionId: string) {
+  return getClient().subscriptions.fetch(subscriptionId);
+}
+
 /** The plan id a subscription is currently on (server-to-server fact, never client-supplied). */
 export async function fetchRazorpaySubscriptionPlanId(subscriptionId: string): Promise<string> {
   const client = getClient();

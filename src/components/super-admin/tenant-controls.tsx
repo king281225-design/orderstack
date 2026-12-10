@@ -8,6 +8,7 @@ import {
   setTenantFeatureOverrideAction,
   startManagingTenantAction,
 } from "@/app/super-admin/actions";
+import { formatDate } from "@/components/super-admin/format";
 import {
   trialState,
   TRIAL_DAYS,
@@ -37,7 +38,8 @@ const ACCESS_TONE: Record<"full" | "trial" | "ended", string> = {
  * 7-day dashboard trial gate (src/proxy.ts) without a real Razorpay payment.
  * A real dropdown (not a single toggle button) so the super-admin picks the
  * state directly: "Normal" lets the trial clock (src/lib/plans.ts) run as
- * usual, "Full access" force-grants it regardless of trial/payment status.
+ * usual, "Full access" grants it — with no end date, or until a paid-until
+ * date that is still in the future.
  * Kept separate from real subscription state — see
  * setTenantSubscriptionOverride's own comment. The helper line underneath
  * always shows where the tenant actually stands (days left / ended / why
@@ -46,25 +48,36 @@ const ACCESS_TONE: Record<"full" | "trial" | "ended", string> = {
 export function AccessSelect({
   tenantId,
   subscriptionStatus,
+  paidUntil,
   createdAt,
   now,
   trialDays,
 }: {
   tenantId: string;
   subscriptionStatus: SubscriptionStatus;
+  paidUntil: Date | null;
   createdAt: Date;
   now: number;
   trialDays?: number | null;
 }) {
   const [isPending, startTransition] = useTransition();
-  const state = trialState(createdAt, subscriptionStatus, now, trialDays);
+  const state = trialState({ createdAt, subscriptionStatus, paidUntil, trialDays }, now);
   const tone = state.kind === "full" ? "full" : state.kind === "trial" ? "trial" : "ended";
-  const helper = state.kind === "full" ? "Manual override" : state.kind === "trial" ? `Trial · ${state.daysLeft}d left` : "Trial ended";
+  const helper =
+    state.kind === "full"
+      ? state.endsAt
+        ? `Locks after ${formatDate(state.endsAt)}`
+        : "No end date"
+      : state.kind === "trial"
+        ? `Trial · ${state.daysLeft}d left`
+        : paidUntil && subscriptionStatus !== "NONE"
+          ? "Paid period ended — locked"
+          : "Trial ended";
 
   return (
     <div className="flex flex-col items-start gap-0.5">
       <select
-        value={subscriptionStatus === "ACTIVE" ? "FULL" : "NORMAL"}
+        value={state.kind === "full" ? "FULL" : "NORMAL"}
         disabled={isPending}
         aria-label="Access override"
         title="Grant or remove full access regardless of the trial/payment status"
@@ -77,7 +90,7 @@ export function AccessSelect({
         className={`${TOUCH} border ${ACCESS_TONE[tone]}`}
       >
         <option value="NORMAL">Normal (trial gate)</option>
-        <option value="FULL">Full access (override)</option>
+        <option value="FULL">Full access</option>
       </select>
       <span className="text-[11px] text-gray-500">{isPending ? "Saving…" : helper}</span>
     </div>

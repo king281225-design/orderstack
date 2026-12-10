@@ -8,7 +8,7 @@ import { formatDate, formatDateTime, toDateInput, paidUntilNote } from "@/compon
 import { saveTenantBillingAction } from "@/app/super-admin/actions";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { nowMs } from "@/lib/time";
-import { PLAN_DEFINITIONS, getPlanPriceCents } from "@/lib/plans";
+import { PLAN_DEFINITIONS, getPlanPriceCents, trialState } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,7 @@ export default async function RestaurantDetailPage({ params }: { params: Promise
   if (!detail) notFound();
   const { tenant: t } = detail;
   const now = nowMs();
+  const access = trialState(t, now);
   const owners = t.users.filter((u) => u.role === "OWNER");
   const staff = t.users.filter((u) => u.role !== "OWNER");
 
@@ -56,12 +57,13 @@ export default async function RestaurantDetailPage({ params }: { params: Promise
             <AccessSelect
               tenantId={t.id}
               subscriptionStatus={t.subscriptionStatus}
+              paidUntil={t.paidUntil}
               createdAt={t.createdAt}
               now={now}
               trialDays={t.trialDays}
             />
           </label>
-          {t.subscriptionStatus !== "ACTIVE" && (
+          {access.kind !== "full" && (
             <label className="flex flex-col gap-1 text-xs font-medium text-gray-500">
               Trial length
               <TrialDaysSelect tenantId={t.id} trialDays={t.trialDays} />
@@ -141,7 +143,7 @@ export default async function RestaurantDetailPage({ params }: { params: Promise
                   : null
               }
             />
-            <Row label="Access" value={t.subscriptionStatus === "ACTIVE" ? "Full access" : t.subscriptionStatus} />
+            <Row label="Access" value={access.kind === "full" ? "Full access" : access.kind === "trial" ? "Free trial" : "Locked"} />
             <Row
               label="Paid through"
               value={

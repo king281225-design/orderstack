@@ -6,13 +6,16 @@ import {
   PLAN_DEFINITIONS,
   getAnnualPricing,
   getPlanPriceCents,
-  trialMsFor,
+  trialState,
+  paidAccessEnd,
   TRIAL_DAYS_MIN,
   TRIAL_DAYS_MAX,
   parseFeatureOverrides,
   type Feature,
 } from "@/lib/plans";
 import {
+  isRazorpayConfigured,
+  fetchRazorpaySubscription,
   createRazorpayPlan,
   createRazorpaySubscription,
   cancelRazorpaySubscription,
@@ -62,16 +65,16 @@ export async function getTenantByCustomDomain(domain: string) {
  * would need client heartbeat pings and materially more machinery for the
  * same practical effect on a restaurant actually using the dashboard in one
  * sitting, so this simpler, standard SaaS-trial definition was used instead.
- * subscriptionStatus === "ACTIVE" is the one and only "already paid" signal
- * anywhere in this schema (see startTenantSubscription/webhook handlers) —
- * a super-admin's manual planTier assignment never sets it, so an
+ * Whether a tenant counts as paid is decided from subscriptionStatus and
+ * paidUntil together (paidAccessEnd in src/lib/plans.ts) —
+ * a super-admin's manual planTier assignment sets neither, so an
  * admin-onboarded restaurant is just as subject to this trial as a
  * self-serve one unless its owner actually pays.
  */
 export async function getTenantTrialStatus(tenantId: string) {
   return prisma.tenant.findUnique({
     where: { id: tenantId },
-    select: { subscriptionStatus: true, createdAt: true, trialDays: true },
+    select: { subscriptionStatus: true, paidUntil: true, createdAt: true, trialDays: true },
   });
 }
 
@@ -400,7 +403,14 @@ export async function getBillingSummary(now: number): Promise<BillingSummary> {
       continue;
     }
     out.byTier[t.planTier]++;
-    if (t.subscriptionStatus === "ACTIVE") {
+    // "Past their paid-until date" is counted whether or not they're locked out yet.
+    if (t.paidUntil && t.subscriptionStatus !== "NONE") {
+      const left = t.paidUntil.getTime() - now;
+      if (left < 0) out.paidUntilExpired++;
+      else if (left < week) out.paidUntilSoon++;
+    }
+    const access = trialState(t, now);
+    if (access.kind === "full" && t.subscriptionStatus !== "CANCELLED") {
       if (t.billingPeriod === "MONTHLY") {
         out.monthly++;
         out.mrrCents += getPlanPriceCents(t.planTier, "MONTHLY");
@@ -410,14 +420,9 @@ export async function getBillingSummary(now: number): Promise<BillingSummary> {
       } else {
         out.periodNotSet++;
       }
-      if (t.paidUntil) {
-        const left = t.paidUntil.getTime() - now;
-        if (left < 0) out.paidUntilExpired++;
-        else if (left < week) out.paidUntilSoon++;
-      }
-    } else if (t.createdAt.getTime() + trialMsFor(t.trialDays) > now) {
+    } else if (access.kind === "trial") {
       out.onTrial++;
-    } else {
+    } else if (access.kind === "ended") {
       out.trialEnded++;
     }
   }
@@ -547,14 +552,21 @@ export async function setTenantPlan(tenantId: string, planTier: PlanTier) {
  * payment flow. Exists for demo/test tenants that need permanent dashboard
  * access without a real transaction — same spirit as setTenantPlan's manual
  * assignment above, just for the trial-gate signal instead of the tier.
+ * Granting it to a tenant whose paid period already lapsed clears that old
+ * paidUntil (no end date); a paidUntil still in the future is kept.
  * Deliberately separate from cancelTenantSubscription/the webhook path:
  * this never touches razorpaySubscriptionId, so flipping it off again
  * cannot accidentally cancel a real subscription that doesn't exist here.
  */
 export async function setTenantSubscriptionOverride(tenantId: string, active: boolean) {
+  if (!active) {
+    return prisma.tenant.update({ where: { id: tenantId }, data: { subscriptionStatus: "NONE" } });
+  }
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { paidUntil: true } });
+  const lapsed = Boolean(tenant?.paidUntil && tenant.paidUntil.getTime() <= Date.now());
   return prisma.tenant.update({
     where: { id: tenantId },
-    data: { subscriptionStatus: active ? "ACTIVE" : "NONE" },
+    data: { subscriptionStatus: "ACTIVE", ...(lapsed ? { paidUntil: null } : {}) },
   });
 }
 
@@ -728,7 +740,8 @@ export async function startTenantSubscription(tenantId: string, tier: PlanTier, 
     where: { id: tenantId },
     data: {
       razorpaySubscriptionId: subscription.id,
-      subscriptionStatus: "NONE",
+      // Starting (or abandoning) a checkout must not take away time already paid for.
+      subscriptionStatus: paidAccessEnd(tenant, Date.now()) === undefined ? "NONE" : tenant.subscriptionStatus,
       pendingPlanTier: tier,
       pendingBillingPeriod: period,
     },
@@ -854,6 +867,32 @@ export async function setSubscriptionStatusByRazorpaySubscriptionId(
   if (status === "ACTIVE") await afterSubscriptionActivated(tenant, razorpaySubscriptionId);
 }
 
+/**
+ * Asks Razorpay what really happened to a subscription whose paid period looks
+ * over, in case a webhook never arrived: a renewal that was charged extends
+ * paidUntil; a cancellation is recorded. Called from /dashboard/billing, where
+ * a lapsed owner lands, so nobody is asked to pay twice. Never throws.
+ */
+export async function syncLapsedSubscription(tenantId: string): Promise<void> {
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
+  if (!tenant?.razorpaySubscriptionId || !tenant.paidUntil || tenant.paidUntil.getTime() > Date.now()) return;
+  if (tenant.subscriptionStatus === "NONE" || !isRazorpayConfigured()) return;
+  try {
+    const sub = await fetchRazorpaySubscription(tenant.razorpaySubscriptionId);
+    const periodEnd = sub.current_end ? new Date(sub.current_end * 1000) : null;
+    if (sub.status === "active" && periodEnd && periodEnd.getTime() > Date.now()) {
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { subscriptionStatus: "ACTIVE", paidUntil: periodEnd, renewalReminderSentAt: null },
+      });
+    } else if (sub.status === "cancelled" || sub.status === "completed") {
+      await prisma.tenant.update({ where: { id: tenantId }, data: { subscriptionStatus: "CANCELLED" } });
+    }
+  } catch (err) {
+    console.error(`[billing] could not sync subscription for tenant ${tenantId}`, err);
+  }
+}
+
 export async function cancelTenantSubscription(tenantId: string): Promise<void> {
   const tenant = await prisma.tenant.findUnique({ where: { id: tenantId } });
   if (!tenant?.razorpaySubscriptionId) return;
@@ -905,7 +944,7 @@ export async function validateWelcomeCoupon(tenantId: string, rawCode: string, t
   if (tenant.welcomeCouponRedeemedAt) {
     throw new WelcomeCouponAlreadyUsedError("WELCOME100 has already been used on this account.");
   }
-  if (tenant.subscriptionStatus === "ACTIVE") {
+  if (paidAccessEnd(tenant, Date.now()) !== undefined) {
     throw new WelcomeCouponInvalidError(
       "WELCOME100 is only for a first plan purchase — this account already has an active paid subscription.",
     );

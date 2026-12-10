@@ -500,3 +500,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+### Paid access now ends (fixed 2026-12-10, uncommitted and not deployed)
+
+Before this, `subscriptionStatus === "ACTIVE"` alone gave access forever; `paidUntil` was display only. The one rule is now `paidAccessEnd`/`trialState` in `src/lib/plans.ts`: ACTIVE and PAST_DUE last until `paidUntil` + 3 days (`PAID_GRACE_DAYS`), CANCELLED until `paidUntil`, ACTIVE with no `paidUntil` has no end, NONE ignores `paidUntil` (so super-admin "Normal" still locks). Never test `subscriptionStatus` alone for "is paid". `/dashboard/billing` calls `syncLapsedSubscription` to re-check Razorpay in case a webhook was missed. Before deploying, review every restaurant "past their paid-until date" on `/super-admin`, since they lock on release.
