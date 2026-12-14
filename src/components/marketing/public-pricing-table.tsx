@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import type { BillingPeriod } from "@prisma/client";
-import { PLAN_DEFINITIONS, PLAN_TIERS } from "@/lib/plans";
-import { PlanPrice } from "@/components/billing/plan-price";
+import { CHRIS_COUPON_CODE, CHRIS_COUPON_DISCOUNT_CENTS, PLAN_DEFINITIONS, PLAN_TIERS } from "@/lib/plans";
+import { PLAN_TERMS, PlanTermPrice, termToggleLabel, type PlanTerm } from "@/components/billing/plan-term-price";
+import { formatINR } from "@/lib/money";
 import { useScrollReveal } from "@/components/landing/use-scroll-reveal";
 import { trackEvent } from "@/lib/analytics/track-event";
 
@@ -20,7 +20,7 @@ import { trackEvent } from "@/lib/analytics/track-event";
  */
 export function PublicPricingTable() {
   const { ref, visible } = useScrollReveal<HTMLDivElement>();
-  const [period, setPeriod] = useState<BillingPeriod>("MONTHLY");
+  const [term, setTerm] = useState<PlanTerm>(1);
 
   // Fires once per page load the first time the pricing section scrolls
   // into view — reuses the same ref useScrollReveal already attaches to
@@ -44,30 +44,31 @@ export function PublicPricingTable() {
   return (
     <section ref={ref} id="pricing" className="mx-auto max-w-5xl px-4 pb-16">
       <div className={`reveal text-center ${visible ? "is-visible" : ""}`}>
-        <h2 className="text-xl font-semibold text-gray-900">Simple, pocket-friendly pricing</h2>
-        <p className="mt-1 text-sm text-gray-500">Start with a 7-day free trial — no card required. Pick a plan once you&apos;re ready.</p>
-        <div className="mt-4 inline-flex rounded-md border border-gray-300 p-0.5 text-xs font-medium">
-          <button
-            type="button"
-            onClick={() => {
-              setPeriod("MONTHLY");
-              trackEvent("pricing_toggle", { billing_period: "MONTHLY" });
-            }}
-            className={`rounded px-3 py-1 ${period === "MONTHLY" ? "bg-indigo-700 text-white" : "text-gray-600"}`}
-          >
-            Monthly
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setPeriod("ANNUAL");
-              trackEvent("pricing_toggle", { billing_period: "ANNUAL" });
-            }}
-            className={`rounded px-3 py-1 ${period === "ANNUAL" ? "bg-indigo-700 text-white" : "text-gray-600"}`}
-          >
-            Annual
-          </button>
+        <h2 className="text-xl font-semibold text-gray-900">Grow Your Restaurant. Save More. Manage Everything with BhojSetu.</h2>
+        <p className="mt-1 text-sm text-gray-500">Start your 7-day free trial. Choose a plan that grows with your business — no card required, no commission on orders.</p>
+        <div className="mt-4 inline-flex flex-wrap justify-center rounded-md border border-gray-300 p-0.5 text-xs font-medium" role="group" aria-label="Plan length">
+          {PLAN_TERMS.map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={term === t}
+              onClick={() => {
+                setTerm(t);
+                trackEvent("pricing_toggle", { billing_period: t === 1 ? "MONTHLY" : `${t}_MONTHS` });
+              }}
+              className={`rounded px-3 py-1 ${term === t ? "bg-indigo-700 text-white" : "text-gray-600"}`}
+            >
+              {termToggleLabel(t)}
+            </button>
+          ))}
         </div>
+        {term === 1 ? (
+          <p className="mt-3 text-sm font-medium text-green-700" data-testid="chris-promo">
+            Use code {CHRIS_COUPON_CODE} for {formatINR(CHRIS_COUPON_DISCOUNT_CENTS)} off any monthly plan — apply it when you subscribe.
+          </p>
+        ) : (
+          <p className="mt-3 text-xs text-gray-500">Pay once for the whole period, no auto-renewal.</p>
+        )}
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -80,7 +81,7 @@ export function PublicPricingTable() {
               style={{ "--reveal-delay": `${i * 100}ms` } as CSSProperties}
             >
               <p className="text-sm font-semibold text-gray-900">{def.label}</p>
-              <PlanPrice tier={tier} period={period} large />
+              <PlanTermPrice tier={tier} term={term} large />
               <ul className="mb-1 flex-1 text-xs text-gray-500">
                 {def.features.map((f) => (
                   <li key={f}>• {f}</li>

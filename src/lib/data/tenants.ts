@@ -308,7 +308,14 @@ export async function setTenantBilling(
     where: { id: tenantId },
     // renewalReminderSentAt resets so a freshly-(re)set paidUntil gets its
     // own reminder cycle instead of being silently skipped as "already sent".
-    data: { billingPeriod: input.billingPeriod, paidUntil: input.paidUntil, renewalReminderSentAt: null },
+    data: {
+      billingPeriod: input.billingPeriod,
+      paidUntil: input.paidUntil,
+      renewalReminderSentAt: null,
+      // A hand-set record replaces whatever a prepaid term had recorded.
+      prepaidMonths: null,
+      prepaidPriceCents: null,
+    },
   });
 }
 
@@ -379,6 +386,8 @@ export async function getBillingSummary(now: number): Promise<BillingSummary> {
       planTier: true,
       subscriptionStatus: true,
       billingPeriod: true,
+      prepaidMonths: true,
+      prepaidPriceCents: true,
       paidUntil: true,
       createdAt: true,
       trialDays: true,
@@ -411,7 +420,12 @@ export async function getBillingSummary(now: number): Promise<BillingSummary> {
     }
     const access = trialState(t, now);
     if (access.kind === "full" && t.subscriptionStatus !== "CANCELLED") {
-      if (t.billingPeriod === "MONTHLY") {
+      if (t.prepaidMonths && t.prepaidPriceCents) {
+        // A prepaid term counts at what was actually paid, spread over its months.
+        if (t.prepaidMonths === 12) out.annual++;
+        else out.monthly++;
+        out.mrrCents += Math.round(t.prepaidPriceCents / t.prepaidMonths);
+      } else if (t.billingPeriod === "MONTHLY") {
         out.monthly++;
         out.mrrCents += getPlanPriceCents(t.planTier, "MONTHLY");
       } else if (t.billingPeriod === "ANNUAL") {
@@ -707,6 +721,8 @@ function activatedBillingFields(tenant: {
         pendingBillingPeriod: null,
         paidUntil: addBillingPeriod(new Date(), period),
         renewalReminderSentAt: null,
+        prepaidMonths: null,
+        prepaidPriceCents: null,
       }
     : { pendingBillingPeriod: null };
 }
@@ -959,7 +975,8 @@ export async function startDiscountedPlanPurchase(tenantId: string, couponCode: 
     couponCode,
     tier,
   );
-  const receipt = `welcome100-${tenantId}-${Date.now()}`;
+  // Razorpay caps a receipt at 40 characters (a full cuid + prefix + timestamp was longer).
+  const receipt = `w100_${tenantId.slice(-12)}_${Date.now().toString(36)}`;
   const order = await createRazorpayOrder(finalPriceCents, receipt);
   await prisma.tenant.update({ where: { id: tenantId }, data: { pendingPlanTier: tier } });
   return { order, originalPriceCents, discountCents, finalPriceCents };
@@ -1004,6 +1021,8 @@ export async function verifyAndActivateDiscountedPlanPurchase(
         billingPeriod: "MONTHLY",
         paidUntil: addBillingPeriod(new Date(), "MONTHLY"),
         renewalReminderSentAt: null,
+        prepaidMonths: null,
+        prepaidPriceCents: null,
         welcomeCouponRedeemedAt: new Date(),
       },
     }),

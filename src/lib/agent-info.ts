@@ -1,4 +1,4 @@
-import { PLAN_DEFINITIONS, PLAN_TIERS, getAnnualPricing } from "@/lib/plans";
+import { PLAN_DEFINITIONS, PLAN_TIERS, PREPAID_MONTHS, getAnnualPricing, getPrepaidPricing, CHRIS_COUPON_CODE, CHRIS_COUPON_DISCOUNT_CENTS } from "@/lib/plans";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
 import {
   BUSINESS_NAME,
@@ -54,6 +54,8 @@ export type PricingPlan = {
   monthlyInr: number;
   annualInr: number;
   annualFirstYearInr: number;
+  /** Prepaid one-time terms (3, 6 and 12 months) for every plan. */
+  prepaidTerms: { months: number; priceInr: number; regularInr: number; savingsInr: number }[];
   features: string[];
 };
 
@@ -70,6 +72,12 @@ export function getPricing(): { currency: "INR"; trial: string; plans: PricingPl
         monthlyInr: def.priceCents / 100,
         annualInr: annual.renewalCents / 100,
         annualFirstYearInr: annual.firstYearCents / 100,
+        prepaidTerms: PREPAID_MONTHS.flatMap((months) => {
+          const p = getPrepaidPricing(tier, months);
+          return p
+            ? [{ months, priceInr: p.offerCents / 100, regularInr: p.regularCents / 100, savingsInr: p.savingsCents / 100 }]
+            : [];
+        }),
         features: def.features,
       };
     }),
@@ -112,7 +120,7 @@ export function searchFaq(query?: string) {
 /** The public pages agents may point people to. Single list for llms.txt, Markdown and WebMCP navigation. */
 export const PUBLIC_PAGES: { key: string; title: string; path: string; description: string }[] = [
   { key: "home", title: "Home", path: "/", description: "What BhojSetu is and who it's for" },
-  { key: "pricing", title: "Pricing", path: "/pricing", description: "Starter, Advanced and Business plans, monthly or annual" },
+  { key: "pricing", title: "Pricing", path: "/pricing", description: "Starter, Advanced and Business plans, monthly or prepaid for 3, 6 or 12 months" },
   { key: "signup", title: "Start a free trial", path: "/signup", description: "Create a restaurant account — 7-day free trial, no card" },
   { key: "demo", title: "Live demo storefront", path: `/r/${DEMO_STOREFRONT_SLUG}`, description: "A working demo restaurant you can browse and order from" },
   { key: "about", title: "About", path: "/about", description: "Who builds and runs BhojSetu" },
@@ -129,13 +137,22 @@ export function getBlogLinks() {
 /** Markdown for the pages that support `Accept: text/markdown`. */
 export function buildMarkdown(page: "home" | "pricing"): string {
   const pricing = getPricing();
+  // Every plan has prepaid 3/6/12-month terms.
+  const termCell = (p: (typeof pricing.plans)[number], months: number) => {
+    const t = p.prepaidTerms.find((x) => x.months === months);
+    if (t) return `${inr(t.priceInr * 100)} (save ${inr(t.savingsInr * 100)})`;
+    return "—";
+  };
   const planTable = [
-    "| Plan | Monthly | Annual (first year / renewal) |",
-    "|---|---|---|",
+    "| Plan | Monthly | 3 months | 6 months | 12 months |",
+    "|---|---|---|---|---|",
     ...pricing.plans.map(
       (p) =>
-        `| ${p.name} | ${inr(p.monthlyInr * 100)} | ${inr(p.annualFirstYearInr * 100)} / ${inr(p.annualInr * 100)} |`,
+        `| ${p.name} | ${inr(p.monthlyInr * 100)} | ${termCell(p, 3)} | ${termCell(p, 6)} | ${termCell(p, 12)} |`,
     ),
+    "",
+    "Multi-month terms are paid once up front and do not renew automatically.",
+    `Coupon ${CHRIS_COUPON_CODE}: ${inr(CHRIS_COUPON_DISCOUNT_CENTS)} off one monthly plan purchase (monthly plans only, once per restaurant).`,
   ].join("\n");
   const planDetails = pricing.plans
     .map((p) => `### ${p.name} — ${inr(p.monthlyInr * 100)}/month\n\n${p.features.map((f) => `- ${f}`).join("\n")}`)

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { verifyWebhookSignature } from "@/lib/payments/razorpay";
 import { setPaymentStatusByRazorpayOrderId } from "@/lib/data/orders";
 import { setSubscriptionStatusByRazorpaySubscriptionId } from "@/lib/data/tenants";
+import { activatePlanOrder, isPlanOrder } from "@/lib/data/plan-orders";
 
 /**
  * Server-to-server confirmation from Razorpay — the authoritative source of
@@ -48,6 +49,14 @@ export async function POST(request: NextRequest) {
   const payment = event?.payload?.payment?.entity;
   if (!payment?.order_id) {
     return NextResponse.json({ ok: true }); // nothing to do, but don't fail the webhook
+  }
+
+  // A restaurant paying for a plan term (prepaid months / CHRIS100) rather than a
+  // customer paying for food. Only a captured payment gives plan time — an
+  // authorized-but-uncaptured one can still fall through.
+  if (await isPlanOrder(payment.order_id)) {
+    if (event.event === "payment.captured") await activatePlanOrder(payment.order_id, payment.id);
+    return NextResponse.json({ ok: true });
   }
 
   if (event.event === "payment.captured" || event.event === "payment.authorized") {

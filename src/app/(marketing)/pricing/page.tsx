@@ -24,7 +24,7 @@ export const metadata: Metadata = {
 const PRICING_FAQS = [
   {
     q: "Does BhojSetu take a commission per order?",
-    a: "No. BhojSetu charges a flat monthly (or annual) subscription fee based on your plan — never a percentage of your order value. Customers pay you directly via UPI QR code or cash on delivery.",
+    a: "No. BhojSetu charges a flat subscription fee based on your plan (monthly, or prepaid for 3, 6 or 12 months) — never a percentage of your order value. Customers pay you directly via UPI QR code or cash on delivery.",
   },
   {
     q: "Can I try it before paying?",
@@ -32,7 +32,11 @@ const PRICING_FAQS = [
   },
   {
     q: "Can I cancel anytime?",
-    a: "Yes, from your dashboard's billing page at any time. Cancellation stops future billing; see our refund and cancellation policy for the full details.",
+    a: "Monthly plans: yes, from your dashboard's billing page at any time — cancellation stops future billing. The 3, 6 and 12-month plans are paid once up front and never renew by themselves, so there is nothing to cancel; a payment already made is not refunded retroactively. See our refund and cancellation policy for the full details.",
+  },
+  {
+    q: "Is there a discount code?",
+    a: "Yes — use CHRIS100 for ₹100 off any monthly plan, once per restaurant. It applies to monthly plans only and can't be combined with the 3, 6 or 12-month prices, which already include their own saving.",
   },
   {
     q: "What's the difference between the plans?",
@@ -40,7 +44,7 @@ const PRICING_FAQS = [
   },
   {
     q: "Is there a setup fee or contract?",
-    a: "No setup fee and no long-term contract — plans are billed monthly or annually and can be cancelled at any time.",
+    a: "No setup fee and no long-term contract — monthly plans can be cancelled at any time. If you would rather pay less per month, every plan can be prepaid for 3, 6 or 12 months at a saving, with no automatic renewal.",
   },
 ];
 

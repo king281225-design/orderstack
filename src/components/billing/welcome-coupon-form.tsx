@@ -13,13 +13,13 @@ import { PLAN_DEFINITIONS } from "@/lib/plans";
 import type { PlanTier } from "@prisma/client";
 
 /**
- * WELCOME100 — ₹100 off a tenant's first ever paid plan purchase (see
- * src/lib/data/tenants.ts). Originally Starter-only; shown on every plan
- * card as of 2026-09-13 at the user's request — `tier` is whichever card
- * this instance lives on. Only shown while the tenant hasn't already used
- * it / doesn't already have an active paid subscription — the backend
- * re-checks both regardless of what this form shows, so a stale render can
- * never let it through twice.
+ * Coupon box for one MONTHLY plan purchase: WELCOME100 (first-ever purchase,
+ * src/lib/data/tenants.ts) or CHRIS100 (src/lib/data/plan-orders.ts), both
+ * Rs 100 off. `tier` is whichever card this instance lives on. Which code
+ * the text matches is decided by the server, as is whether this restaurant is
+ * still allowed to use it — the backend re-checks everything regardless of
+ * what this form shows, so a stale render can never let a code through twice.
+ * Never shown for multi-month terms, which already carry their own saving.
  */
 export function WelcomeCouponForm({
   keyId,
@@ -35,6 +35,7 @@ export function WelcomeCouponForm({
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{
+    couponCode: string;
     originalPriceCents: number;
     discountCents: number;
     finalPriceCents: number;
@@ -70,7 +71,7 @@ export function WelcomeCouponForm({
           order_id: orderId,
           amount: amountCents,
           name: restaurantName,
-          description: `BhojSetu ${PLAN_DEFINITIONS[tier].label} plan — WELCOME100 applied`,
+          description: `BhojSetu ${PLAN_DEFINITIONS[tier].label} plan — ${code.trim().toUpperCase()} applied`,
           ...PREFER_UPI_METHOD,
           handler: (response) => {
             startTransition(async () => {
@@ -92,7 +93,7 @@ export function WelcomeCouponForm({
   return (
     <div className="mt-2 flex flex-col gap-2 rounded-md border border-dashed border-gray-300 p-2">
       <label className="flex flex-col gap-1 text-xs font-medium text-gray-600">
-        Have a welcome code?
+        Have a coupon code? (monthly plans only)
         <div className="flex gap-1">
           <input
             value={code}
@@ -101,7 +102,7 @@ export function WelcomeCouponForm({
               setPreview(null);
               setError(null);
             }}
-            placeholder="WELCOME100"
+            placeholder="Enter code"
             className="min-w-0 flex-1 rounded-md border border-gray-300 px-2 py-1 text-sm uppercase focus:border-indigo-600 focus:outline-none"
           />
           <button
@@ -122,8 +123,9 @@ export function WelcomeCouponForm({
           <p>
             Plan price: <span className="line-through">{formatINR(preview.originalPriceCents)}</span>
           </p>
-          <p>WELCOME100 discount: −{formatINR(preview.discountCents)}</p>
-          <p className="font-semibold">Payable now: {formatINR(preview.finalPriceCents)}</p>
+          <p>{preview.couponCode} discount: −{formatINR(preview.discountCents)}</p>
+          <p className="font-semibold">Payable now: {formatINR(preview.finalPriceCents)} for 1 month</p>
+          <p className="text-[11px] text-green-700">One month, paid once — it doesn&apos;t renew by itself.</p>
           <button
             type="button"
             onClick={handlePay}

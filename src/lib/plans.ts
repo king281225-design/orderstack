@@ -165,6 +165,58 @@ export function getAnnualPricing(tier: PlanTier) {
 }
 
 /**
+ * Prepaid multi-month terms (added 2026-12-14 from the pricing proposal):
+ * every tier can be paid for up front for 3, 6 or 12 months at a fixed offer
+ * price. They are one-time payments (see PlanOrder), not recurring
+ * subscriptions, so nothing renews on its own. The 12-month term replaces the
+ * old auto-renewing Annual option for new purchases on every tier. "Regular total" is always
+ * monthly price x months and savings are derived from it, so the figures shown
+ * can never drift from PLAN_DEFINITIONS.priceCents.
+ */
+export type PrepaidMonths = 3 | 6 | 12;
+export const PREPAID_MONTHS: readonly PrepaidMonths[] = [3, 6, 12];
+
+const PREPAID_OFFER_CENTS: Partial<Record<PlanTier, Record<PrepaidMonths, number>>> = {
+  // Starter: Rs 297 / 495 / 1,489 off the regular total (user's figures, 2026-12-14).
+  STARTER: { 3: 120000, 6: 249900, 12: 449900 },
+  ADVANCED: { 3: 199900, 6: 379900, 12: 699900 },
+  BUSINESS: { 3: 284900, 6: 539900, 12: 999900 },
+};
+
+export const PREPAID_TERM_LABELS: Record<PrepaidMonths, { name: string; badge: string }> = {
+  3: { name: "3 months", badge: "Starter Savings Deal" },
+  6: { name: "6 months", badge: "Best Value — Smart Restaurant Deal" },
+  12: { name: "12 months", badge: "Best Savings — Annual Business Growth Deal" },
+};
+
+export function isPrepaidMonths(value: number): value is PrepaidMonths {
+  return (PREPAID_MONTHS as readonly number[]).includes(value);
+}
+
+/** Null when this tier has no prepaid term of that length (Starter). */
+export function getPrepaidPricing(tier: PlanTier, months: PrepaidMonths) {
+  const offerCents = PREPAID_OFFER_CENTS[tier]?.[months];
+  if (offerCents === undefined) return null;
+  const regularCents = PLAN_DEFINITIONS[tier].priceCents * months;
+  return {
+    months,
+    regularCents,
+    offerCents,
+    savingsCents: Math.max(0, regularCents - offerCents),
+    // Whole rupees: this is a display figure ("about Rs 633/month"), not something charged.
+    perMonthCents: Math.round(offerCents / months / 100) * 100,
+  };
+}
+
+export function tierHasPrepaidTerms(tier: PlanTier): boolean {
+  return PREPAID_OFFER_CENTS[tier] !== undefined;
+}
+
+/** CHRIS100 — Rs 100 off one monthly plan purchase, once per restaurant, never on multi-month terms. */
+export const CHRIS_COUPON_CODE = "CHRIS100";
+export const CHRIS_COUPON_DISCOUNT_CENTS = 10_000;
+
+/**
  * Actual plan-tier gating (added 2026-09-13 at the user's request — nothing
  * was gated before this). "menu"/"orders"/"tables"/"billing" cover the
  * ₹499 Starter set the user asked for explicitly: menu management, order

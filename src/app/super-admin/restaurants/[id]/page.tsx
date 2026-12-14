@@ -127,12 +127,14 @@ export default async function RestaurantDetailPage({ params }: { params: Promise
             <Row
               label="Price"
               value={
-                t.billingPeriod
-                  ? `${formatINR(getPlanPriceCents(t.planTier, t.billingPeriod))} / ${t.billingPeriod === "ANNUAL" ? "year" : "month"}`
-                  : null
+                t.prepaidMonths && t.prepaidPriceCents
+                  ? `${formatINR(t.prepaidPriceCents)} paid once for ${t.prepaidMonths} months`
+                  : t.billingPeriod
+                    ? `${formatINR(getPlanPriceCents(t.planTier, t.billingPeriod))} / ${t.billingPeriod === "ANNUAL" ? "year" : "month"}`
+                    : null
               }
             />
-            <Row label="Billing period" value={t.billingPeriod === "ANNUAL" ? "Annual" : t.billingPeriod === "MONTHLY" ? "Monthly" : null} />
+            <Row label="Billing period" value={t.prepaidMonths ? `Prepaid ${t.prepaidMonths} months` : t.billingPeriod === "ANNUAL" ? "Annual" : t.billingPeriod === "MONTHLY" ? "Monthly" : null} />
             <Row
               label="Paid until"
               value={

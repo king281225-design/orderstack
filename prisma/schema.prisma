@@ -281,6 +281,13 @@ model Tenant {
   // activation/charge; editable by hand for manual payers. Informational —
   // nothing gates access on it (access is subscriptionStatus + the trial).
   paidUntil               DateTime?
+  // Set when the current paid period came from a one-time prepaid term
+  // (3/6/12 months, see PlanOrder + PREPAID_OFFERS in src/lib/plans.ts) rather
+  // than a recurring Razorpay subscription. prepaidPriceCents is what was
+  // actually paid, so revenue estimates stay right if list prices change later.
+  // Cleared whenever billing is activated another way or edited by hand.
+  prepaidMonths           Int?
+  prepaidPriceCents       Int?
   // Set once a renewal reminder email has gone out for the current paidUntil
   // cycle (see sendSubscriptionRenewalReminders / the /api/cron/subscription-
   // reminders route) — prevents re-sending the same reminder on every daily
@@ -398,6 +405,7 @@ model Tenant {
   customers             Customer[]
   coupons               Coupon[]
   subscriptionPurchases SubscriptionPurchase[]
+  planOrders            PlanOrder[]
   itemAddOns            ItemAddOn[]
   waiterCalls           WaiterCall[]
   stations              Station[]
@@ -518,6 +526,38 @@ model SubscriptionPurchase {
 
   @@index([tenantId])
   @@map("subscription_purchases")
+}
+
+enum PlanOrderStatus {
+  PENDING
+  PAID
+}
+
+/// A one-time payment for a plan term — either a prepaid 3/6/12-month term, or
+/// one month bought with the CHRIS100 code. Created before the Razorpay
+/// checkout opens (so the amount and term are fixed server-side and the
+/// webhook can still activate it if the browser never reports back), flipped to
+/// PAID exactly once on a verified payment, which also writes the
+/// SubscriptionPurchase ledger row. Not a recurring subscription: it never
+/// renews itself, the tenant buys again when paidUntil nears.
+model PlanOrder {
+  id                 String          @id @default(cuid())
+  tenantId           String
+  tenant             Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tier               PlanTier
+  months             Int
+  couponCode         String?
+  originalPriceCents Int
+  discountCents      Int             @default(0)
+  finalPriceCents    Int
+  razorpayOrderId    String          @unique
+  razorpayPaymentId  String?
+  status             PlanOrderStatus @default(PENDING)
+  createdAt          DateTime        @default(now())
+  paidAt             DateTime?
+
+  @@index([tenantId])
+  @@map("plan_orders")
 }
 
 // Caches the Razorpay Plan object id created for each (PlanTier,

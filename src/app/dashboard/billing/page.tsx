@@ -1,10 +1,12 @@
 import { requireOwnerSession } from "@/lib/auth";
 import { getTenantById, syncLapsedSubscription } from "@/lib/data/tenants";
+import { hasRedeemedChrisCoupon } from "@/lib/data/plan-orders";
 import { isRazorpayConfigured, getRazorpayKeyId } from "@/lib/payments/razorpay";
-import { PLAN_DEFINITIONS, getAnnualPricing, paidAccessEnd } from "@/lib/plans";
+import { PLAN_DEFINITIONS, PREPAID_TERM_LABELS, getAnnualPricing, isPrepaidMonths, paidAccessEnd } from "@/lib/plans";
 import { nowMs } from "@/lib/time";
 import { formatINR } from "@/lib/money";
 import { PlanCards } from "@/components/billing/plan-cards";
+import { CouponBanner } from "@/components/shared/coupon-banner";
 import { cancelSubscriptionAction } from "@/app/dashboard/billing/actions";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -49,7 +51,10 @@ export default async function BillingPage({
     month: "short",
     year: "numeric",
   });
-  const welcomeCouponEligible = !tenant.welcomeCouponRedeemedAt && !isActive;
+  const chrisUsed = await hasRedeemedChrisCoupon(tenant.id);
+  const couponAvailable = !isActive && (!tenant.welcomeCouponRedeemedAt || !chrisUsed);
+  const prepaidLabel =
+    tenant.prepaidMonths && isPrepaidMonths(tenant.prepaidMonths) ? PREPAID_TERM_LABELS[tenant.prepaidMonths].name : null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -72,9 +77,11 @@ export default async function BillingPage({
         <p className="text-sm text-gray-500">Current plan</p>
         <p className="mt-1 text-xl font-semibold text-gray-900">{plan.label}</p>
         <p className="text-sm text-gray-600">
-          {tenant.billingPeriod === "ANNUAL"
-            ? `${formatINR(getAnnualPricing(tenant.planTier).renewalCents)} / year (renews${tenant.paidUntil ? ` ${tenant.paidUntil.toLocaleDateString("en-IN")}` : ""})`
-            : `${formatINR(plan.priceCents)} / month`}
+          {prepaidLabel && tenant.prepaidPriceCents
+            ? `${formatINR(tenant.prepaidPriceCents)} prepaid for ${prepaidLabel} (does not renew by itself)`
+            : tenant.billingPeriod === "ANNUAL"
+              ? `${formatINR(getAnnualPricing(tenant.planTier).renewalCents)} / year (renews${tenant.paidUntil ? ` ${tenant.paidUntil.toLocaleDateString("en-IN")}` : ""})`
+              : `${formatINR(plan.priceCents)} / month`}
         </p>
         {/* Only a tenant with a Razorpay subscription is told it is billed automatically; an unpaid
             STARTER default is never implied to be a paid entitlement. */}
@@ -108,7 +115,7 @@ export default async function BillingPage({
           </p>
         )}
 
-        {razorpayReady && isActive && (
+        {razorpayReady && isActive && tenant.razorpaySubscriptionId && (
           <form action={cancelSubscriptionAction} className="mt-3">
             <button
               type="submit"
@@ -120,12 +127,14 @@ export default async function BillingPage({
         )}
       </section>
 
+      {/* Shown only while this restaurant can still use CHRIS100 (the server re-checks at checkout). */}
+      {razorpayReady && !isActive && !chrisUsed && <CouponBanner className="rounded-lg border" />}
+
       {razorpayReady && !isActive && keyId && (
         <PlanCards
           keyId={keyId}
           restaurantName={tenant.name}
-          welcomeCouponEligible={welcomeCouponEligible}
-          firstYearDiscountUsed={Boolean(tenant.firstYearDiscountAppliedAt)}
+          couponAvailable={couponAvailable}
         />
       )}
     </div>

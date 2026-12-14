@@ -158,7 +158,8 @@ const BILLING_PERIODS = ["MONTHLY", "ANNUAL"] as const;
 export async function setTenantBillingPeriodAction(tenantId: string, period: string) {
   await requireRole("SUPER_ADMIN");
   const billingPeriod = BILLING_PERIODS.find((p) => p === period) ?? null;
-  await prisma.tenant.update({ where: { id: tenantId }, data: { billingPeriod } });
+  // Picking a period by hand replaces whatever a prepaid term had recorded.
+  await prisma.tenant.update({ where: { id: tenantId }, data: { billingPeriod, prepaidMonths: null, prepaidPriceCents: null } });
   revalidatePath("/super-admin");
 }
 

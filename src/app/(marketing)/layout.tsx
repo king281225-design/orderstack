@@ -7,6 +7,7 @@ import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal";
 import { Snowfall } from "@/components/storefront/christmas/snowfall";
 import { AfterInteraction } from "@/components/christmas/after-interaction";
 import { XmasSkyline } from "@/components/christmas/xmas-skyline";
+import { CouponBanner } from "@/components/shared/coupon-banner";
 
 // The seasonal running banner. The greeting repeats between the product
 // messages and is highlighted; the product messages only claim what the
@@ -63,6 +64,8 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
           </div>
         </>
       )}
+      {/* Not Christmas-gated: CHRIS100 has no expiry, so this stays after the seasonal ribbon is switched off. */}
+      <CouponBanner cta />
       <main id="main-content" className="flex-1">
         {children}
       </main>

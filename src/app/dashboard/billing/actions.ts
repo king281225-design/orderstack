@@ -10,8 +10,15 @@ import {
   startDiscountedPlanPurchase,
   verifyAndActivateDiscountedPlanPurchase,
 } from "@/lib/data/tenants";
+import {
+  PlanOrderError,
+  isPlanOrder,
+  quotePlanOrder,
+  startPlanOrder,
+  verifyAndActivatePlanOrder,
+} from "@/lib/data/plan-orders";
 import { isRazorpayConfigured, extractRazorpayErrorMessage } from "@/lib/payments/razorpay";
-import { PLAN_TIERS } from "@/lib/plans";
+import { CHRIS_COUPON_CODE, PLAN_TIERS, tierHasPrepaidTerms } from "@/lib/plans";
 import type { BillingPeriod, PlanTier } from "@prisma/client";
 
 export type StartSubscriptionResult = { error: string | null; subscriptionId: string | null };
@@ -27,6 +34,13 @@ export async function startSubscriptionAction(
   }
   if (!PLAN_TIERS.includes(tier)) {
     return { error: "Not a valid plan.", subscriptionId: null };
+  }
+  if (period !== "MONTHLY" && period !== "ANNUAL") {
+    return { error: "Not a valid billing period.", subscriptionId: null };
+  }
+  // A year is bought as the prepaid 12-month term instead (see PREPAID_OFFER_CENTS).
+  if (period === "ANNUAL" && tierHasPrepaidTerms(tier)) {
+    return { error: "Choose the 12-month plan instead.", subscriptionId: null };
   }
   try {
     const subscription = await startTenantSubscription(session.tenantId, tier, period);
@@ -62,18 +76,42 @@ export async function cancelSubscriptionAction(): Promise<void> {
 }
 
 export type WelcomeCouponPreviewResult =
-  | { error: string; originalPriceCents?: undefined; discountCents?: undefined; finalPriceCents?: undefined }
-  | { error: null; originalPriceCents: number; discountCents: number; finalPriceCents: number };
+  | { error: string; couponCode?: undefined; originalPriceCents?: undefined; discountCents?: undefined; finalPriceCents?: undefined }
+  | { error: null; couponCode: string; originalPriceCents: number; discountCents: number; finalPriceCents: number };
 
-/** Live preview as the owner types the code — never trusted for the actual charge, see startDiscountedPlanPurchaseAction. tier is whichever plan card the "have a code?" box lives on. */
+function isChrisCode(code: string): boolean {
+  return code.trim().toUpperCase() === CHRIS_COUPON_CODE;
+}
+
+function planErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof PlanOrderError) return err.message;
+  return extractRazorpayErrorMessage(err, fallback);
+}
+
+/**
+ * Live preview as the owner types a code (WELCOME100 or CHRIS100) — never
+ * trusted for the actual charge, see startDiscountedPlanPurchaseAction. tier is
+ * whichever plan card the "have a code?" box lives on. Both codes are for one
+ * monthly purchase, and each is its own server-side rule.
+ */
 export async function previewWelcomeCouponAction(
   code: string,
   tier: PlanTier,
 ): Promise<WelcomeCouponPreviewResult> {
   const session = await requireOwnerSession();
   try {
+    if (isChrisCode(code)) {
+      const quote = await quotePlanOrder(session.tenantId, tier, 1, code);
+      return {
+        error: null,
+        couponCode: CHRIS_COUPON_CODE,
+        originalPriceCents: quote.originalPriceCents,
+        discountCents: quote.discountCents,
+        finalPriceCents: quote.finalPriceCents,
+      };
+    }
     const preview = await validateWelcomeCoupon(session.tenantId, code, tier);
-    return { error: null, ...preview };
+    return { error: null, couponCode: "WELCOME100", ...preview };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Invalid coupon." };
   }
@@ -90,17 +128,39 @@ export async function startDiscountedPlanPurchaseAction(
     return { error: "Online billing isn't set up yet.", orderId: null, amountCents: null };
   }
   try {
+    if (isChrisCode(code)) {
+      const { quote, razorpayOrderId } = await startPlanOrder(session.tenantId, tier, 1, code);
+      return { error: null, orderId: razorpayOrderId, amountCents: quote.finalPriceCents };
+    }
     const { order, finalPriceCents } = await startDiscountedPlanPurchase(session.tenantId, code, tier);
     return { error: null, orderId: order.id, amountCents: finalPriceCents };
   } catch (err) {
     return {
-      error: extractRazorpayErrorMessage(err, "Could not start this purchase."),
+      error: planErrorMessage(err, "Could not start this purchase."),
       orderId: null,
       amountCents: null,
     };
   }
 }
 
+/** Opens a prepaid 3/6/12-month purchase. The price comes from the server's own price list, never from the client. */
+export async function startPrepaidPurchaseAction(
+  tier: PlanTier,
+  months: number,
+): Promise<StartDiscountedPurchaseResult> {
+  const session = await requireOwnerSession();
+  if (!isRazorpayConfigured()) {
+    return { error: "Online billing isn't set up yet.", orderId: null, amountCents: null };
+  }
+  try {
+    const { quote, razorpayOrderId } = await startPlanOrder(session.tenantId, tier, months, null);
+    return { error: null, orderId: razorpayOrderId, amountCents: quote.finalPriceCents };
+  } catch (err) {
+    return { error: planErrorMessage(err, "Could not start this purchase."), orderId: null, amountCents: null };
+  }
+}
+
+/** Confirms any one-time plan payment — a PlanOrder (prepaid / CHRIS100) or the legacy WELCOME100 purchase. */
 export async function verifyDiscountedPlanPurchaseAction(
   razorpayOrderId: string,
   razorpayPaymentId: string,
@@ -108,10 +168,14 @@ export async function verifyDiscountedPlanPurchaseAction(
 ): Promise<void> {
   const session = await requireOwnerSession();
   try {
-    await verifyAndActivateDiscountedPlanPurchase(session.tenantId, razorpayOrderId, razorpayPaymentId, signature);
+    if (await isPlanOrder(razorpayOrderId)) {
+      await verifyAndActivatePlanOrder(session.tenantId, razorpayOrderId, razorpayPaymentId, signature);
+    } else {
+      await verifyAndActivateDiscountedPlanPurchase(session.tenantId, razorpayOrderId, razorpayPaymentId, signature);
+    }
   } catch {
-    // Same fallback stance as verifySubscriptionAction — the webhook (once
-    // wired up post-deployment) is the authoritative path regardless.
+    // Same fallback stance as verifySubscriptionAction — the webhook is the
+    // authoritative path regardless.
   }
   revalidatePath("/dashboard/billing");
 }
