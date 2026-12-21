@@ -41,10 +41,8 @@ export default async function BillingPage({
   const accessEnd = paidAccessEnd(tenant, now);
   const hasPaidTime = accessEnd !== undefined;
   const dateOver = Boolean(tenant.paidUntil && tenant.paidUntil.getTime() <= now);
-  // A one-time payment doesn't renew itself, so offer the plans as soon as its date passes;
-  // a running Razorpay subscription gets the grace days to charge first.
-  const isActive =
-    tenant.subscriptionStatus === "ACTIVE" && hasPaidTime && (!dateOver || Boolean(tenant.razorpaySubscriptionId));
+  // Access ends at paidUntil with no extra days, so "paid time left" is all that matters here.
+  const isActive = tenant.subscriptionStatus === "ACTIVE" && hasPaidTime;
   const paidUntilText = tenant.paidUntil?.toLocaleDateString("en-IN", {
     timeZone: "Asia/Kolkata",
     day: "numeric",

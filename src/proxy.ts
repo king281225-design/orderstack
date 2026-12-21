@@ -12,8 +12,8 @@ const COOKIE_NAME = "os_session";
 // getTenantTrialStatus's comment) before being forced to /dashboard/billing
 // to actually subscribe. Applies to owners/staff only — the public
 // storefront (/r/<slug>, a restaurant's own customers) is never gated by
-// this. Paid restaurants are exempt until their paid period (plus grace) runs
-// out — see trialState in src/lib/plans.ts.
+// this. Paid restaurants are exempt until their paid period runs
+// out (no extra days) — see trialState in src/lib/plans.ts.
 const BILLING_PATH = "/dashboard/billing";
 
 // Paths a custom domain should never be rewritten for — real top-level app

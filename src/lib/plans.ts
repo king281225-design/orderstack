@@ -17,9 +17,6 @@ export function trialMsFor(trialDays: number | null | undefined): number {
   return days * 24 * 60 * 60 * 1000;
 }
 
-/** How long after paidUntil a paid tenant keeps the dashboard, so a late renewal doesn't lock them out. */
-export const PAID_GRACE_DAYS = 3;
-
 export type AccessFields = {
   createdAt: Date;
   subscriptionStatus: string;
@@ -30,8 +27,9 @@ export type AccessFields = {
 /**
  * When a tenant's paid access ends: null = paid with no end date (ACTIVE and no
  * paidUntil — a manual "Full access"), undefined = no paid access at all.
- * A cancelled subscription keeps what was paid for, with no grace on top.
- * NONE ignores paidUntil, so the super-admin's "Normal" still removes access.
+ * Access ends exactly at paidUntil for every status — no extra days (the
+ * owner's decision, 2026-12-21). NONE ignores paidUntil, so the super-admin's
+ * "Normal" still removes access.
  */
 export function paidAccessEnd(
   { subscriptionStatus, paidUntil }: Pick<AccessFields, "subscriptionStatus" | "paidUntil">,
@@ -39,9 +37,7 @@ export function paidAccessEnd(
 ): Date | null | undefined {
   if (subscriptionStatus === "NONE") return undefined;
   if (!paidUntil) return subscriptionStatus === "ACTIVE" ? null : undefined;
-  const graceDays = subscriptionStatus === "CANCELLED" ? 0 : PAID_GRACE_DAYS;
-  const endsAt = new Date(paidUntil.getTime() + graceDays * 86_400_000);
-  return endsAt.getTime() > now ? endsAt : undefined;
+  return paidUntil.getTime() > now ? paidUntil : undefined;
 }
 
 /**
