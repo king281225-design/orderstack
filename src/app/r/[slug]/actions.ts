@@ -11,6 +11,7 @@ import {
 } from "@/lib/data/orders";
 import { sendOwnerNewOrderEmail, sendCustomerOrderConfirmationEmail } from "@/lib/notifications/email";
 import { createWaiterCall } from "@/lib/data/waiter-calls";
+import { tenantHasFeature } from "@/lib/plans";
 import {
   validateCoupon,
   CouponNotFoundError,
@@ -250,6 +251,8 @@ export type CallWaiterResult = { ok: boolean; error?: string };
 export async function callWaiterAction(slug: string, tableLabel: string): Promise<CallWaiterResult> {
   const tenant = await getTenantBySlug(slug);
   if (!tenant || tenant.status === "SUSPENDED") return { ok: false, error: "Restaurant not found." };
+  // Same switch as the button itself, so a stale page can't still ring a restaurant that turned this off.
+  if (!tenantHasFeature(tenant, "waiterCall")) return { ok: false, error: "Waiter calls are not available here." };
 
   const trimmed = tableLabel.trim();
   if (!trimmed) return { ok: false, error: "No table found — please rescan the table's QR code." };

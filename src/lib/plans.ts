@@ -234,6 +234,7 @@ export type Feature =
   | "staff"
   | "deliveryAggregator"
   | "multiStore"
+  | "waiterCall"
   | "christmasCampaign";
 
 /** Every gateable feature, in the order the super-admin's per-tenant override panel shows them. */
@@ -251,6 +252,7 @@ export const ALL_FEATURES: Feature[] = [
   "staff",
   "deliveryAggregator",
   "multiStore",
+  "waiterCall",
   "christmasCampaign",
 ];
 
@@ -268,6 +270,7 @@ export const FEATURE_LABELS: Record<Feature, string> = {
   staff: "Staff logins",
   deliveryAggregator: "Zomato / Swiggy integration",
   multiStore: "Multi-store (several outlets, one account)",
+  waiterCall: "Call-waiter button on the menu page",
   christmasCampaign: "Christmas campaign (seasonal — Spin & Win, snow theme)",
 };
 
@@ -277,8 +280,8 @@ export const FEATURE_LABELS: Record<Feature, string> = {
 // override still removes it from one restaurant.
 const SEASONAL_FEATURES: Feature[] = CHRISTMAS_THEME_ENABLED ? ["christmasCampaign"] : [];
 const FEATURES_BY_TIER: Record<PlanTier, ReadonlySet<Feature>> = {
-  STARTER: new Set([...SEASONAL_FEATURES, "menu", "orders", "tables", "billing", "inventory", "kot"]),
-  ADVANCED: new Set([...SEASONAL_FEATURES, "menu", "orders", "tables", "billing", "inventory", "kot", "coupons", "loyalty", "analytics", "multiStore"]),
+  STARTER: new Set([...SEASONAL_FEATURES, "menu", "orders", "tables", "billing", "inventory", "kot", "waiterCall"]),
+  ADVANCED: new Set([...SEASONAL_FEATURES, "menu", "orders", "tables", "billing", "inventory", "kot", "coupons", "loyalty", "analytics", "multiStore", "waiterCall"]),
   BUSINESS: new Set([
     ...SEASONAL_FEATURES,
     "menu",
@@ -294,6 +297,7 @@ const FEATURES_BY_TIER: Record<PlanTier, ReadonlySet<Feature>> = {
     "staff",
     "deliveryAggregator",
     "multiStore",
+    "waiterCall",
   ]),
 };
 

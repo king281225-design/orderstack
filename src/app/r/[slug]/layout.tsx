@@ -120,7 +120,8 @@ export default async function StorefrontLayout({
           googleReviewUrl={tenant.googleReviewUrl}
         />
 
-        <WaiterCallButton slug={slug} />
+        {/* Hidden for a restaurant whose "waiterCall" feature a super-admin switched off. */}
+        {tenantHasFeature(tenant, "waiterCall") && <WaiterCallButton slug={slug} />}
         {hasSpinPrizes && <SpinEntryPoint slug={slug} />}
         <CartBar slug={slug} isOpen={tenant.isOpen} />
       </div>
