@@ -20,7 +20,7 @@ import {
   CouponRedemptionLimitError,
   CouponMinOrderError,
 } from "@/lib/data/coupons";
-import { getCustomerLoyaltySnapshot } from "@/lib/data/customers";
+import { getCustomerLoyaltySnapshot, loyaltyPointsFor } from "@/lib/data/customers";
 import { formatINR } from "@/lib/money";
 import {
   createRazorpayOrder,
@@ -181,7 +181,18 @@ export async function placeOrderAction(
       if (ownerEmail) void sendOwnerNewOrderEmail(ownerEmail, tenant.name, order);
     });
     if (order.customerEmail) {
-      void sendCustomerOrderConfirmationEmail(order.customerEmail, tenant.name, order);
+      // The Customer row is already upserted inside createOrder, so this
+      // balance already reflects THIS order's points — never a stale
+      // pre-order figure. getCustomerLoyaltySnapshot returns null once the
+      // balance is 0 (e.g. fully redeemed this same order), in which case
+      // the email just omits the loyalty line rather than showing "0 points".
+      void getCustomerLoyaltySnapshot(tenant.id, order.customerPhone).then((snapshot) => {
+        void sendCustomerOrderConfirmationEmail(order.customerEmail!, tenant.name, order, {
+          earnedPoints: loyaltyPointsFor(order.totalCents, snapshot?.rupeesPerPoint ?? null),
+          pointsBalance: snapshot?.pointsBalance ?? 0,
+          rupeesPerPoint: snapshot?.rupeesPerPoint ?? 10,
+        });
+      });
     }
 
     if (data.paymentMethod === "RAZORPAY") {

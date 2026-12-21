@@ -9,6 +9,10 @@
     {
       "path": "/api/cron/trial-followups",
       "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/cron/winback-automation",
+      "schedule": "0 6 * * *"
     }
   ]
 }

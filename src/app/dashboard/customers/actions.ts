@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireOwnerSession } from "@/lib/auth";
-import { getTenantById } from "@/lib/data/tenants";
+import { getTenantById, updateAutoWinBackSettings } from "@/lib/data/tenants";
 import { listInactiveCustomers } from "@/lib/data/customers";
 import { createCoupon, CouponCodeTakenError } from "@/lib/data/coupons";
 import { tenantHasFeature } from "@/lib/plans";
@@ -113,4 +113,58 @@ export async function listWinBackCandidatesAction(sinceDays: number) {
   const tenant = await getTenantById(session.tenantId);
   if (!tenant || !tenantHasFeature(tenant, "loyalty")) return [];
   return listInactiveCustomers(session.tenantId, sinceDays);
+}
+
+export type AutoWinBackSettingsInput = {
+  enabled: boolean;
+  sinceDays: number;
+  discountType: DiscountType;
+  discountValue: number;
+  expiryDays: number;
+  minOrderCents: number;
+};
+
+const MAX_AUTO_WINBACK_DAYS = 365;
+
+/**
+ * Owner-only, Advanced+ — turns the automatic win-back cron
+ * (src/lib/data/winback-automation.ts) on/off for this tenant and saves its
+ * offer defaults. Re-validated the same way every other owner-typed discount
+ * setting in this codebase is (sendWinBackOfferAction, createCouponAction) —
+ * never trusted from the client as-is.
+ */
+export async function updateAutoWinBackSettingsAction(
+  input: AutoWinBackSettingsInput,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const session = await requireOwnerSession();
+  const tenant = await getTenantById(session.tenantId);
+  if (!tenant || !tenantHasFeature(tenant, "loyalty")) {
+    return { ok: false, error: "Loyalty & win-back offers aren't included on your current plan." };
+  }
+
+  if (!Number.isFinite(input.sinceDays) || input.sinceDays < 1 || input.sinceDays > MAX_AUTO_WINBACK_DAYS) {
+    return { ok: false, error: `Inactivity window must be between 1 and ${MAX_AUTO_WINBACK_DAYS} days.` };
+  }
+  if (!input.discountValue || input.discountValue <= 0) {
+    return { ok: false, error: "Enter a valid discount value." };
+  }
+  if (input.discountType === "PERCENT" && input.discountValue > 100) {
+    return { ok: false, error: "A percent discount can't exceed 100." };
+  }
+  if (!Number.isFinite(input.expiryDays) || input.expiryDays < 1 || input.expiryDays > MAX_EXPIRY_DAYS) {
+    return { ok: false, error: `Validity must be between 1 and ${MAX_EXPIRY_DAYS} days.` };
+  }
+  const minOrderCents = Number.isFinite(input.minOrderCents) && input.minOrderCents > 0 ? Math.round(input.minOrderCents) : 0;
+
+  await updateAutoWinBackSettings(session.tenantId, {
+    autoWinBackEnabled: input.enabled,
+    autoWinBackDays: Math.round(input.sinceDays),
+    autoWinBackDiscountType: input.discountType,
+    autoWinBackDiscountValue: Math.round(input.discountValue),
+    autoWinBackExpiryDays: Math.round(input.expiryDays),
+    autoWinBackMinOrderCents: minOrderCents,
+  });
+
+  revalidatePath("/dashboard/customers");
+  return { ok: true };
 }

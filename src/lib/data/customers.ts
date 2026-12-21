@@ -55,9 +55,12 @@ export async function upsertCustomerForOrder(
 /**
  * ₹ per point — the long-standing default (unchanged from the old
  * display-only placeholder) is ₹10 = 1 point; a tenant can configure its own
- * rate in Settings (Tenant.loyaltyRupeesPerPoint).
+ * rate in Settings (Tenant.loyaltyRupeesPerPoint). Exported so order-
+ * confirmation messaging (src/app/r/[slug]/actions.ts) can state exactly how
+ * many points THIS order earned, using the same formula upsertCustomerForOrder
+ * already applied to the Customer row — never a separate/approximate figure.
  */
-function loyaltyPointsFor(totalSpentCents: number, rupeesPerPoint: number | null): number {
+export function loyaltyPointsFor(totalSpentCents: number, rupeesPerPoint: number | null): number {
   const rate = rupeesPerPoint && rupeesPerPoint > 0 ? rupeesPerPoint : 10;
   return Math.floor(totalSpentCents / 100 / rate);
 }
@@ -181,6 +184,44 @@ export async function listInactiveCustomers(tenantId: string, sinceDays: number)
   return prisma.customer.findMany({
     where: { tenantId, lastOrderAt: { lt: cutoff } },
     orderBy: { lastOrderAt: "asc" },
+  });
+}
+
+/**
+ * Count-only version of listInactiveCustomers, for the dashboard nav's
+ * "Customers" badge (src/app/dashboard/layout.tsx) — avoids fetching every
+ * inactive customer's full row just to show a number.
+ */
+export async function countInactiveCustomers(tenantId: string, sinceDays: number): Promise<number> {
+  const cutoff = new Date(Date.now() - sinceDays * 86_400_000);
+  return prisma.customer.count({ where: { tenantId, lastOrderAt: { lt: cutoff } } });
+}
+
+/**
+ * Candidates for the automatic win-back cron (src/lib/data/winback-automation.ts)
+ * — inactive for at least `days`, AND either never sent an automatic offer
+ * before or not sent one within the last `days` (the cooldown — reusing the
+ * same inactivity window rather than a separate setting, so a customer can't
+ * be messaged again on every daily run while they stay inactive, but does
+ * get a fresh offer if they lapse again after a later order).
+ */
+export async function listAutoWinBackCandidates(tenantId: string, days: number) {
+  const cutoff = new Date(Date.now() - days * 86_400_000);
+  return prisma.customer.findMany({
+    where: {
+      tenantId,
+      lastOrderAt: { lt: cutoff },
+      OR: [{ lastWinBackSentAt: null }, { lastWinBackSentAt: { lt: cutoff } }],
+    },
+    orderBy: { lastOrderAt: "asc" },
+  });
+}
+
+/** Records that the automatic win-back cron just sent this customer an offer — see listAutoWinBackCandidates. */
+export async function markAutoWinBackSent(tenantId: string, phone: string): Promise<void> {
+  await prisma.customer.updateMany({
+    where: { tenantId, phone },
+    data: { lastWinBackSentAt: new Date() },
   });
 }
 

@@ -394,6 +394,20 @@ model Tenant {
   // src/lib/data/customers.ts). Null = the long-standing default of ₹10 = 1
   // point, same figure the old display-only placeholder always used.
   loyaltyRupeesPerPoint   Int?
+  // Opt-in automatic win-back (src/lib/data/winback-automation.ts) — off by
+  // default, same "explicit owner action, not invisible automation" spirit
+  // as the manual WinBackPanel this builds on. When on, the daily cron
+  // sends autoWinBackDiscount*/autoWinBackExpiryDays/autoWinBackMinOrderCents
+  // (defaults mirror WinBackPanel's own defaults) to any customer who
+  // crosses autoWinBackDays of inactivity, at most once per cooldown (see
+  // Customer.lastWinBackSentAt below) — never on every cron run for the
+  // same customer.
+  autoWinBackEnabled        Boolean      @default(false)
+  autoWinBackDays           Int          @default(30)
+  autoWinBackDiscountType   DiscountType @default(PERCENT)
+  autoWinBackDiscountValue  Int          @default(10)
+  autoWinBackExpiryDays     Int          @default(14)
+  autoWinBackMinOrderCents  Int          @default(0)
   createdAt               DateTime           @default(now())
   updatedAt               DateTime           @updatedAt
 
@@ -472,6 +486,12 @@ model Customer {
   orderCount      Int      @default(0)
   firstOrderAt    DateTime @default(now())
   lastOrderAt     DateTime @default(now())
+  // Set by the automatic win-back cron (src/lib/data/winback-automation.ts)
+  // the moment it actually sends this customer an offer — the cooldown
+  // guard so the same customer isn't messaged again on every daily run
+  // while they stay inactive. Untouched by the owner's own manual
+  // WinBackPanel sends, which are a deliberate one-off click each time.
+  lastWinBackSentAt DateTime?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
