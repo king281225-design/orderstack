@@ -4,6 +4,7 @@ import { getTenantById } from "@/lib/data/tenants";
 import { tenantHasFeature } from "@/lib/plans";
 import { formatINR } from "@/lib/money";
 import { WinBackPanel } from "@/components/customers/win-back-panel";
+import { AutoWinBackSettings } from "@/components/customers/auto-winback-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -28,14 +29,29 @@ export default async function CustomersPage() {
           </a>
         )}
       </div>
-      {showWinBack && <WinBackPanel />}
+      {showWinBack && tenant && (
+        <>
+          <AutoWinBackSettings
+            initial={{
+              autoWinBackEnabled: tenant.autoWinBackEnabled,
+              autoWinBackDays: tenant.autoWinBackDays,
+              autoWinBackDiscountType: tenant.autoWinBackDiscountType,
+              autoWinBackDiscountValue: tenant.autoWinBackDiscountValue,
+              autoWinBackExpiryDays: tenant.autoWinBackExpiryDays,
+              autoWinBackMinOrderCents: tenant.autoWinBackMinOrderCents,
+            }}
+          />
+          <WinBackPanel />
+        </>
+      )}
       {customers.length === 0 ? (
         <p className="text-sm text-gray-500">No customers yet — they&apos;ll show up here once orders come in.</p>
       ) : (
         <>
           <p className="text-xs text-gray-500">
-            Points: 1 point per ₹10 spent, for your own reference — not yet redeemable at checkout. Repeat
-            customers (3+ orders) are flagged so you can reward them manually, e.g. with a coupon.
+            Points: 1 point per ₹{tenant?.loyaltyRupeesPerPoint ?? 10} spent — customers can redeem their balance
+            for a discount right at checkout. Repeat customers (3+ orders) are flagged so you can reward them
+            manually too, e.g. with a coupon.
           </p>
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white dark:bg-[#241d17]">
             <table className="w-full text-sm">

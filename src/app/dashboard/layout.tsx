@@ -5,6 +5,7 @@ import { getTenantById } from "@/lib/data/tenants";
 import { nowMs } from "@/lib/time";
 import { hasAnyMenuItems } from "@/lib/data/menu";
 import { countLowStockItems } from "@/lib/data/inventory";
+import { countInactiveCustomers } from "@/lib/data/customers";
 import { ManagingBanner } from "@/components/dashboard/managing-banner";
 import { OnboardingBanner } from "@/components/dashboard/onboarding-banner";
 import { WhatsNewModal } from "@/components/dashboard/whats-new-modal";
@@ -41,6 +42,14 @@ export default async function DashboardLayout({ children }: { children: React.Re
   ]);
   if (!tenant) redirect("/login");
 
+  // Win-back candidate count for the Customers nav badge — only worth the
+  // extra query for owners whose plan actually includes loyalty/win-back
+  // (tenantHasFeature "loyalty"), same gate as the win-back panel itself.
+  const winBackCount =
+    session.role === "OWNER" && tenantHasFeature(tenant, "loyalty")
+      ? await countInactiveCustomers(session.tenantId, tenant.autoWinBackDays || 30)
+      : 0;
+
   const isOwner = session.role === "OWNER";
   const menuDone = isOwner ? await hasAnyMenuItems(session.tenantId) : true;
   const brandingDone = Boolean(tenant.logoUrl || tenant.tagline);
@@ -61,7 +70,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     { href: "/dashboard", label: "Orders" },
     { href: "/dashboard/orders/new", label: "New bill" },
     { href: "/dashboard/orders/history", label: "Edit history" },
-    { href: "/dashboard/customers", label: "Customers" },
+    { href: "/dashboard/customers", label: "Customers", badge: winBackCount },
     { href: "/dashboard/menu", label: "Menu" },
     ...(tenantHasFeature(tenant, "inventory") ? [{ href: "/dashboard/inventory", label: "Inventory", badge: lowStockCount }] : []),
     ...(tenantHasFeature(tenant, "kot") ? [{ href: "/dashboard/kot", label: "KOT" }] : []),

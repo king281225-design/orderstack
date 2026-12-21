@@ -136,8 +136,20 @@ export async function sendCustomerOrderConfirmationEmail(
   customerEmail: string,
   restaurantName: string,
   order: OrderForEmail,
+  /**
+   * Loyalty figures for THIS order, computed by the caller (src/app/r/
+   * [slug]/actions.ts) from the Customer row createOrder already updated —
+   * never recomputed here, so the email can't drift from the real balance.
+   * Omitted (or pointsBalance 0, e.g. just fully redeemed) skips the line
+   * entirely rather than showing a confusing "0 points" message.
+   */
+  loyalty?: { earnedPoints: number; pointsBalance: number; rupeesPerPoint: number } | null,
 ): Promise<void> {
   if (!isEmailConfigured()) return;
+  const loyaltyHtml =
+    loyalty && loyalty.pointsBalance > 0
+      ? `<p>${loyalty.earnedPoints > 0 ? `You earned ${loyalty.earnedPoints} loyalty point${loyalty.earnedPoints === 1 ? "" : "s"} on this order. ` : ""}Your balance is now <strong>${loyalty.pointsBalance} points</strong> (worth ${formatINR(loyalty.pointsBalance * loyalty.rupeesPerPoint * 100)}) — redeem them for a discount on your next order.</p>`
+      : "";
   try {
     await send(
       customerEmail,
@@ -146,11 +158,48 @@ export async function sendCustomerOrderConfirmationEmail(
         <p>Thanks, ${order.customerName} — ${restaurantName} received your order.</p>
         <ul>${orderItemsHtml(order)}</ul>
         <p><strong>Total: ${formatINR(order.totalCents)}</strong></p>
+        ${loyaltyHtml}
         <p>We'll keep you updated as it's prepared.</p>
       `,
     );
   } catch (err) {
     console.error("sendCustomerOrderConfirmationEmail failed:", err);
+  }
+}
+
+/**
+ * Fire-and-forget, same contract as the other sends here. Used by the
+ * automatic win-back cron (src/lib/data/winback-automation.ts) — email is
+ * the one channel that actually works unattended for a customer WhatsApp
+ * hasn't heard from in weeks: Meta's WhatsApp Cloud API only allows
+ * free-form text (what sendWinBackWhatsApp sends) inside the 24-hour
+ * customer-service window after the customer last messaged the business,
+ * which a 30+-day-inactive win-back candidate has essentially always closed
+ * — reaching them on WhatsApp for real would need a pre-approved marketing
+ * template, which this codebase doesn't have. sendWinBackWhatsApp is still
+ * called alongside this for whichever customers it does reach (e.g. one who
+ * messaged recently) and as a no-op safety net once templates exist later.
+ */
+export async function sendCustomerWinBackEmail(
+  customerEmail: string,
+  restaurantName: string,
+  couponCode: string,
+  discountSummary: string,
+  minOrderSummary: string,
+  expiryDays: number,
+): Promise<void> {
+  if (!isEmailConfigured()) return;
+  try {
+    await send(
+      customerEmail,
+      `We miss you at ${restaurantName}!`,
+      `
+        <p>We miss you at ${restaurantName}! Here's <strong>${discountSummary}</strong>${minOrderSummary} on your next order.</p>
+        <p>Use code <strong>${couponCode}</strong> at checkout — valid for ${expiryDays} days.</p>
+      `,
+    );
+  } catch (err) {
+    console.error("sendCustomerWinBackEmail failed:", err);
   }
 }
 
