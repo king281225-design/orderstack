@@ -5,13 +5,15 @@ type Props = {
   menuDone: boolean;
   brandingDone: boolean;
   trialDaysLeft: number | null;
+  /** /book-demo link (with a signed prefill token while on trial). */
+  demoHref: string;
   /** True once the owner has clicked "Skip for now" — see Tenant.onboardingDismissedAt. */
   dismissed: boolean;
   dismissAction: () => Promise<void>;
 };
 
 /** Getting-started checklist (owner only, until menu + branding are done, or the owner skips it) and trial countdown. */
-export function OnboardingBanner({ menuDone, brandingDone, trialDaysLeft, dismissed, dismissAction }: Props) {
+export function OnboardingBanner({ menuDone, brandingDone, trialDaysLeft, demoHref, dismissed, dismissAction }: Props) {
   const showChecklist = !dismissed && (!menuDone || !brandingDone);
   if (!showChecklist && trialDaysLeft === null) return null;
   const current: 2 | 3 = menuDone ? 3 : 2;
@@ -25,9 +27,14 @@ export function OnboardingBanner({ menuDone, brandingDone, trialDaysLeft, dismis
               ? `Free trial: ${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"} left. No card needed until you subscribe.`
               : "Your free trial ends today."}
           </span>
-          <Link href="/dashboard/billing" className="font-semibold underline">
-            View plans
-          </Link>
+          <span className="flex items-center gap-4">
+            <Link href={demoHref} className="font-semibold underline">
+              Book a free demo
+            </Link>
+            <Link href="/dashboard/billing" className="font-semibold underline">
+              View plans
+            </Link>
+          </span>
         </div>
       )}
       {showChecklist && (

@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import nodemailer, { type Transporter } from "nodemailer";
 import { formatINR } from "@/lib/money";
 import { PLAN_DEFINITIONS } from "@/lib/plans";
+import { BUSINESS_EMAIL, WHATSAPP_URL, PHONE_DISPLAY } from "@/lib/contact";
 import type { Order, OrderItem, PlanTier } from "@prisma/client";
 
 /**
@@ -128,6 +129,32 @@ export async function sendPasswordResetEmail(to: string, resetUrl: string): Prom
     );
   } catch (err) {
     console.error("sendPasswordResetEmail failed:", err);
+  }
+}
+
+/**
+ * Signup verification code. Unlike the order emails this reports whether the
+ * send actually succeeded, because the signup flow must tell the person if no
+ * code is on its way rather than leave them waiting.
+ */
+export async function sendSignupCodeEmail(to: string, code: string, restaurantName: string): Promise<boolean> {
+  if (!isEmailConfigured()) return false;
+  try {
+    await send(
+      to,
+      `${code} is your BhojSetu verification code`,
+      `
+        <div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;color:#1f2937;line-height:1.55">
+          <p>Hi! Use this code to finish creating <strong>${escapeHtml(restaurantName)}</strong> on BhojSetu:</p>
+          <p style="font-size:32px;letter-spacing:8px;font-weight:bold;margin:18px 0;color:#111827">${escapeHtml(code)}</p>
+          <p style="font-size:14px">It expires in 10 minutes. If you didn't try to sign up, you can ignore this email — no account is created without this code.</p>
+        </div>
+      `,
+    );
+    return true;
+  } catch (err) {
+    console.error("sendSignupCodeEmail failed:", err);
+    return false;
   }
 }
 
@@ -311,5 +338,56 @@ export async function sendSupportUpdateEmail(ticket: TicketForEmail): Promise<vo
     );
   } catch (err) {
     console.error("sendSupportUpdateEmail failed:", err);
+  }
+}
+
+export type DemoBookingForEmail = {
+  name: string;
+  restaurant: string;
+  phone: string;
+  email: string | null;
+  whenLabel: string; // e.g. "Fri 20 Dec, Afternoon (12 – 3 pm)"
+  notes: string | null;
+  tenantSlug: string | null;
+};
+
+/** Alert to the sales/support team the moment someone books a demo — the super-admin /demos queue is the source of truth. */
+export async function sendDemoTeamEmail(b: DemoBookingForEmail): Promise<void> {
+  if (!isEmailConfigured()) return;
+  try {
+    await send(
+      process.env.SUPPORT_EMAIL || BUSINESS_EMAIL,
+      `Demo booked — ${b.restaurant} (${b.whenLabel})`,
+      `
+        <p><strong>${escapeHtml(b.name)}</strong> from <strong>${escapeHtml(b.restaurant)}</strong> booked a demo.</p>
+        <p>When: <strong>${escapeHtml(b.whenLabel)}</strong> (IST)<br>
+        Phone / WhatsApp: <a href="https://wa.me/${escapeHtml(b.phone)}">+${escapeHtml(b.phone)}</a>${b.email ? `<br>Email: ${escapeHtml(b.email)}` : ""}${b.tenantSlug ? `<br>Already a trial user: ${escapeHtml(b.tenantSlug)}` : ""}</p>
+        ${b.notes ? `<p>Notes: ${nl2br(b.notes)}</p>` : ""}
+        <p>Call or WhatsApp them to confirm, then update the status in Super Admin → Demos.</p>
+      `,
+    );
+  } catch (err) {
+    console.error("sendDemoTeamEmail failed:", err);
+  }
+}
+
+/** Confirmation to the person who booked (only when they gave an email). */
+export async function sendDemoConfirmationEmail(to: string, b: DemoBookingForEmail): Promise<void> {
+  if (!isEmailConfigured()) return;
+  try {
+    await send(
+      to,
+      `Your BhojSetu demo is booked — ${b.whenLabel}`,
+      `
+        <div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;color:#1f2937;line-height:1.55">
+          <p>Hi ${escapeHtml(b.name)}, thanks for booking a free BhojSetu demo for <strong>${escapeHtml(b.restaurant)}</strong>.</p>
+          <p>Requested time: <strong>${escapeHtml(b.whenLabel)}</strong> (IST). Our team will call or WhatsApp you on +${escapeHtml(b.phone)} to confirm.</p>
+          <p>Need to change the time? Message us on WhatsApp: <a href="${WHATSAPP_URL}">${PHONE_DISPLAY}</a>.</p>
+          <p>— Team BhojSetu</p>
+        </div>
+      `,
+    );
+  } catch (err) {
+    console.error("sendDemoConfirmationEmail failed:", err);
   }
 }

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { runTrialFollowUps } from "@/lib/data/trial-followups";
+import { runWhatsAppFollowUps } from "@/lib/data/whatsapp-followups";
 import { SITE_URL } from "@/lib/site";
 
 /**
@@ -23,5 +24,11 @@ export async function GET(request: NextRequest) {
   // Vercel Cron happened to call — so in production use SITE_URL.
   const origin = process.env.NODE_ENV === "production" ? SITE_URL : request.nextUrl.origin;
   const result = await runTrialFollowUps({ origin, dryRun });
-  return NextResponse.json({ ok: true, dryRun, ...result });
+  // WhatsApp leg of the same sequence — independent step counter, dormant until
+  // the WhatsApp Cloud API is configured; a failure here must not hide the email result.
+  const whatsapp = await runWhatsAppFollowUps({ origin, dryRun }).catch((err) => {
+    console.error("runWhatsAppFollowUps failed:", err);
+    return { error: "WhatsApp follow-ups failed — see server log." };
+  });
+  return NextResponse.json({ ok: true, dryRun, ...result, whatsapp });
 }

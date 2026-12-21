@@ -301,6 +301,14 @@ model Tenant {
   trialFollowUpStep       Int                @default(0)
   trialFollowUpSentAt     DateTime?
   trialFollowUpsStoppedAt DateTime?
+  // WhatsApp leg of the same trial-to-paid sequence (src/lib/whatsapp-followup.ts,
+  // src/lib/data/whatsapp-followups.ts). Own step counter so email and WhatsApp
+  // retry independently; whatsappOptInAt is the owner's explicit consent from
+  // the signup form — nothing is ever sent without it. Stopping the sequence
+  // (trialFollowUpsStoppedAt) stops both channels.
+  whatsappOptInAt         DateTime?
+  waFollowUpStep          Int                @default(0)
+  waFollowUpSentAt        DateTime?
   // First-year annual discount (see PLAN_DEFINITIONS.annualFirstYearDiscountCents
   // in src/lib/plans.ts): set once the discounted first annual charge is
   // confirmed, so the discount can never be given twice to one store.
@@ -398,6 +406,7 @@ model Tenant {
   updatedAt               DateTime           @updatedAt
 
   users                 User[]
+  demoBookings          DemoBooking[]
   categories            Category[]
   items                 Item[]
   orders                Order[]
@@ -676,6 +685,15 @@ model User {
   // treated as logged out (checked in src/proxy.ts). Null = never logged in,
   // or the check doesn't apply to this account's tenant.
   currentSessionId    String?
+  // Contact + verification for the owner login, collected at /signup
+  // (src/lib/data/signup-verification.ts). phone is digits-only international
+  // format ("919876543210", wa.me's own shape). The *VerifiedAt stamps are set
+  // only when the person actually entered a code we sent to that address/number
+  // — null means "given but never confirmed" (every pre-verification account,
+  // and phone numbers while no WhatsApp OTP channel is configured).
+  phone               String?
+  emailVerifiedAt     DateTime?
+  phoneVerifiedAt     DateTime?
   // Set when this user owns a multi-store Business (see Business below).
   ownedBusiness       Business?
 
@@ -1245,3 +1263,70 @@ model DynoRestaurantLink {
   @@map("dyno_restaurant_links")
 }
 
+
+// Self-serve signup is verify-first: /signup collects the form, emails a 6-digit
+// code (and WhatsApps one when that channel is configured), and only creates the
+// Tenant + owner User once the codes are confirmed — so no restaurant or
+// storefront slug is created for an address nobody controls. Codes are stored as
+// keyed hashes, never raw; the row (and the bcrypt password hash it carries) is
+// deleted on success and swept once expired. See src/lib/data/signup-verification.ts.
+model SignupVerification {
+  id                String    @id @default(cuid())
+  tokenHash         String    @unique
+  restaurantName    String
+  slug              String
+  email             String
+  phone             String
+  passwordHash      String
+  whatsappOptIn     Boolean   @default(false)
+  // Null codeHash = that channel isn't being verified (phone, when no WhatsApp
+  // OTP channel is configured).
+  emailCodeHash     String?
+  phoneCodeHash     String?
+  emailAttempts     Int       @default(0)
+  phoneAttempts     Int       @default(0)
+  emailVerifiedAt   DateTime?
+  phoneVerifiedAt   DateTime?
+  sendCount         Int       @default(1)
+  lastSentAt        DateTime  @default(now())
+  expiresAt         DateTime
+  createdAt         DateTime  @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
+  @@map("signup_verifications")
+}
+
+enum DemoBookingStatus {
+  NEW
+  CONTACTED
+  SCHEDULED
+  DONE
+  WON
+  LOST
+}
+
+// "Book a free demo" requests from /book-demo (also one-tap from the WhatsApp
+// follow-up links, which prefill the tenant). The team works the queue at
+// /super-admin/demos. tenantId is set only when the request arrived through a
+// signed link, never trusted from the form body.
+model DemoBooking {
+  id            String            @id @default(cuid())
+  tenantId      String?
+  tenant        Tenant?           @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  name          String
+  restaurant    String
+  phone         String
+  email         String?
+  preferredDate DateTime          @db.Date
+  preferredSlot String
+  notes         String?           @db.Text
+  status        DemoBookingStatus @default(NEW)
+  teamNotes     String?           @db.Text
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([status, createdAt])
+  @@index([tenantId])
+  @@map("demo_bookings")
+}

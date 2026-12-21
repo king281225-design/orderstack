@@ -15,7 +15,7 @@ import {
   TomatoSliceIcon,
 } from "@/components/landing/hero-decorations";
 import { ScooterIcon, ShoppingBagIcon, StorefrontIcon, TrendingUpIcon } from "@/components/landing/feature-icons";
-import { buildWhatsAppUrl, DEMO_STOREFRONT_SLUG } from "@/lib/contact";
+import { DEMO_STOREFRONT_SLUG } from "@/lib/contact";
 
 /**
  * Desktop-only mouse parallax on the logo card, fork, spoon and background
@@ -199,16 +199,14 @@ export function LandingHero() {
         >
           Start your 7-day free trial
         </Link>
-        <a
-          href={buildWhatsAppUrl("Hi, I'd like to book a demo of BhojSetu for my restaurant.")}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-ga-event="whatsapp_demo_click"
+        <Link
+          href="/book-demo"
+          data-ga-event="book_demo_click"
           data-ga-params='{"location":"hero"}'
           className="rounded-md border border-indigo-300 bg-indigo-50 px-5 py-2.5 text-sm font-semibold text-indigo-800 transition-all duration-[250ms] ease-out hover:-translate-y-0.5 hover:bg-indigo-100 dark:border-indigo-400/40 dark:bg-indigo-500/10 dark:text-indigo-300 dark:hover:bg-indigo-500/20"
         >
           Book a demo
-        </a>
+        </Link>
         <Link
           href="/login"
           data-ga-event="login_click"

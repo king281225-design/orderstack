@@ -5,7 +5,7 @@ import { stopTrialFollowUps, verifyTrialUnsubscribeToken } from "@/lib/data/tria
  * One-click opt-out linked from every trial follow-up email. The token is a
  * signed JWT carrying only the tenant id (see createTrialUnsubscribeToken),
  * so it can't be guessed or forged for another restaurant. Only stops these
- * marketing-style follow-ups — order/billing/support emails are unaffected.
+ * marketing-style follow-ups (email and WhatsApp) — order/billing/support messages are unaffected.
  */
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("t") ?? "";
@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   await stopTrialFollowUps(tenantId);
   return page(
     "You're unsubscribed",
-    "We won't send you any more trial follow-up emails. Your account and orders are not affected.",
+    "We won't send you any more trial follow-up emails or WhatsApp messages. Your account and orders are not affected.",
     200,
   );
 }

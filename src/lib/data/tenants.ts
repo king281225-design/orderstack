@@ -456,9 +456,18 @@ export async function createTenantWithOwner(input: {
   slug: string;
   name: string;
   ownerEmail: string;
-  ownerPassword: string;
+  /** Plain password (hashed here) — or pass ownerPasswordHash if it was already hashed (verify-first signup). */
+  ownerPassword?: string;
+  ownerPasswordHash?: string;
   /** Self-serve signups default closed until the owner has set up a menu; admin-created ones default open. */
   isOpen?: boolean;
+  /** Digits-only international (see src/lib/phone.ts). */
+  ownerPhone?: string | null;
+  /** Stamp these only when the person actually entered a code sent to that address/number. */
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
+  /** Explicit consent to WhatsApp onboarding messages, from the signup form. */
+  whatsappOptIn?: boolean;
 }) {
   if (!isValidSlug(input.slug)) {
     throw new Error("Slug must be lowercase letters, numbers, and hyphens only.");
@@ -471,18 +480,26 @@ export async function createTenantWithOwner(input: {
   if (existingSlug) throw new SlugTakenError(`Slug "${input.slug}" is already in use.`);
   if (existingEmail) throw new EmailTakenError(`Email "${input.ownerEmail}" is already in use.`);
 
-  const passwordHash = await hashPassword(input.ownerPassword);
+  const passwordHash =
+    input.ownerPasswordHash ??
+    (input.ownerPassword ? await hashPassword(input.ownerPassword) : null);
+  if (!passwordHash) throw new Error("A password is required.");
 
+  const now = new Date();
   return prisma.tenant.create({
     data: {
       slug: input.slug,
       name: input.name,
       isOpen: input.isOpen ?? true,
+      whatsappOptInAt: input.whatsappOptIn ? now : null,
       users: {
         create: {
           email: input.ownerEmail,
           passwordHash,
           role: "OWNER",
+          phone: input.ownerPhone ?? null,
+          emailVerifiedAt: input.emailVerified ? now : null,
+          phoneVerifiedAt: input.phoneVerified && input.ownerPhone ? now : null,
         },
       },
     },

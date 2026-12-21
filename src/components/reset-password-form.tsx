@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import Link from "next/link";
+import { PasswordInput } from "@/components/password-input";
 import { resetPasswordAction, type ResetPasswordState } from "@/app/reset-password/actions";
 
 const initialState: ResetPasswordState = { success: false, error: null };
@@ -32,10 +33,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
         <label htmlFor="password" className="text-sm font-medium text-gray-700">
           New password
         </label>
-        <input
+        <PasswordInput
           id="password"
           name="password"
-          type="password"
           required
           minLength={8}
           autoComplete="new-password"
@@ -46,10 +46,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
         <label htmlFor="confirmPassword" className="text-sm font-medium text-gray-700">
           Confirm new password
         </label>
-        <input
+        <PasswordInput
           id="confirmPassword"
           name="confirmPassword"
-          type="password"
           required
           minLength={8}
           autoComplete="new-password"

@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import Link from "next/link";
 import { logoutAction } from "@/app/logout/actions";
 import { countActiveTickets } from "@/lib/data/support";
+import { countNewDemoBookings } from "@/lib/data/demo-bookings";
 import { BhojSetuLogo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 
@@ -14,7 +15,7 @@ export default async function SuperAdminLayout({ children }: { children: React.R
     redirect("/login");
   }
 
-  const activeTickets = await countActiveTickets();
+  const [activeTickets, newDemos] = await Promise.all([countActiveTickets(), countNewDemoBookings()]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-indigo-50/40 to-violet-50 dark:from-[#0f0b08] dark:via-[#1a120c] dark:to-[#3d1c05]">
@@ -51,6 +52,12 @@ export default async function SuperAdminLayout({ children }: { children: React.R
           Support
           {activeTickets > 0 && (
             <span className="ml-1.5 rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">{activeTickets}</span>
+          )}
+        </Link>
+        <Link href="/super-admin/demos" className="rounded-full border border-gray-300 bg-white px-3 py-1 text-gray-700 hover:border-indigo-400 dark:bg-[#241d17]">
+          Demos
+          {newDemos > 0 && (
+            <span className="ml-1.5 rounded-full bg-red-600 px-1.5 text-[11px] font-bold text-white">{newDemos}</span>
           )}
         </Link>
         <Link href="/super-admin/follow-ups" className="rounded-full border border-gray-300 bg-white px-3 py-1 text-gray-700 hover:border-indigo-400 dark:bg-[#241d17]">

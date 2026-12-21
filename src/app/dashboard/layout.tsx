@@ -13,6 +13,7 @@ import { listPendingWaiterCalls } from "@/lib/data/waiter-calls";
 import { acknowledgeWaiterCallAction, dismissOnboardingAction, toggleOpenAction } from "@/app/dashboard/actions";
 import { logoutAction } from "@/app/logout/actions";
 import { tenantHasFeature, trialState } from "@/lib/plans";
+import { createDemoLinkToken } from "@/lib/data/demo-bookings";
 import { listAccessibleStores } from "@/lib/data/business";
 import { switchStoreAction } from "@/app/dashboard/business/actions";
 import { StoreSwitcher } from "@/components/business/store-switcher";
@@ -46,6 +47,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const brandingDone = Boolean(tenant.logoUrl || tenant.tagline);
   const access = trialState(tenant, nowMs());
   const trialDaysLeft = isOwner && access.kind === "trial" ? access.daysLeft : null;
+  // One-tap "book a demo" link with this restaurant's details prefilled (signed, so it can't be pointed at another tenant).
+  const demoHref =
+    trialDaysLeft !== null ? `/book-demo?t=${encodeURIComponent(await createDemoLinkToken(tenant.id))}` : "/book-demo";
   // Nav visibility follows the tenant's plan tier, with the super-admin's
   // per-tenant feature overrides layered on top (src/lib/plans.ts) — Kitchen
   // is also gated even though staff can otherwise reach it, since it's a
@@ -116,6 +120,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
               menuDone={menuDone}
               brandingDone={brandingDone}
               trialDaysLeft={trialDaysLeft}
+              demoHref={demoHref}
               dismissed={Boolean(tenant.onboardingDismissedAt)}
               dismissAction={dismissOnboardingAction}
             />

@@ -53,12 +53,16 @@ export const TRIAL_FOLLOW_UP_STALE_DAYS = 6;
 
 const DAY_MS = 86_400_000;
 
+/** Shape shared by every follow-up channel's schedule (email here, WhatsApp in whatsapp-followup.ts). */
+export type FollowUpStepDef = { id: string; anchor: "start" | "end"; offsetDays: number };
+
 export function followUpDueAt(
   stepIndex: number,
   createdAt: Date,
   trialDays: number | null | undefined,
+  steps: readonly FollowUpStepDef[] = TRIAL_FOLLOW_UP_STEPS,
 ): Date {
-  const step = TRIAL_FOLLOW_UP_STEPS[stepIndex];
+  const step = steps[stepIndex];
   const base =
     step.anchor === "start" ? createdAt.getTime() : createdAt.getTime() + trialMsFor(trialDays);
   return new Date(base + step.offsetDays * DAY_MS);
@@ -81,17 +85,18 @@ export function decideFollowUp(
   trialDays: number | null | undefined,
   sentSteps: number,
   now: Date,
+  steps: readonly FollowUpStepDef[] = TRIAL_FOLLOW_UP_STEPS,
 ): FollowUpDecision {
   let latestDue = -1;
-  for (let i = sentSteps; i < TRIAL_FOLLOW_UP_STEPS.length; i++) {
-    if (followUpDueAt(i, createdAt, trialDays).getTime() <= now.getTime()) latestDue = i;
+  for (let i = sentSteps; i < steps.length; i++) {
+    if (followUpDueAt(i, createdAt, trialDays, steps).getTime() <= now.getTime()) latestDue = i;
   }
   if (latestDue === -1) return { action: "none" };
-  const overdueMs = now.getTime() - followUpDueAt(latestDue, createdAt, trialDays).getTime();
+  const overdueMs = now.getTime() - followUpDueAt(latestDue, createdAt, trialDays, steps).getTime();
   if (overdueMs > TRIAL_FOLLOW_UP_STALE_DAYS * DAY_MS) return { action: "skip", toStep: latestDue + 1 };
   // "This is our last email" only makes sense after at least one earlier
   // follow-up — never send it as a restaurant's very first message.
-  if (TRIAL_FOLLOW_UP_STEPS[latestDue].id === "last_note" && sentSteps === 0) {
+  if (steps[latestDue].id === "last_note" && sentSteps === 0) {
     return { action: "skip", toStep: latestDue + 1 };
   }
   return { action: "send", stepIndex: latestDue };
