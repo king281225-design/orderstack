@@ -457,6 +457,8 @@ export async function createTenantWithOwner(input: {
   name: string;
   ownerEmail: string;
   ownerPassword: string;
+  /** Collected at self-serve signup, for sales follow-up. */
+  ownerPhone?: string;
   /** Self-serve signups default closed until the owner has set up a menu; admin-created ones default open. */
   isOpen?: boolean;
 }) {
@@ -478,6 +480,7 @@ export async function createTenantWithOwner(input: {
       slug: input.slug,
       name: input.name,
       isOpen: input.isOpen ?? true,
+      ownerPhone: input.ownerPhone,
       users: {
         create: {
           email: input.ownerEmail,

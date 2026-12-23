@@ -9,6 +9,7 @@ import {
   EmailTakenError,
 } from "@/lib/data/tenants";
 import { setUserActiveSession } from "@/lib/data/sessions";
+import { normalizeIndianMobile, PHONE_ERROR } from "@/lib/phone";
 
 export type SignupState = { error: string | null };
 
@@ -25,11 +26,15 @@ export async function signupAction(_prev: SignupState, formData: FormData): Prom
   const email = String(formData.get("email") ?? "")
     .trim()
     .toLowerCase();
+  const phone = normalizeIndianMobile(String(formData.get("phone") ?? ""));
   const password = String(formData.get("password") ?? "");
   const confirmPassword = String(formData.get("confirmPassword") ?? "");
 
   if (!restaurantName || !slug || !email || !password) {
     return { error: "All fields are required." };
+  }
+  if (!phone) {
+    return { error: PHONE_ERROR };
   }
   if (!isValidSlug(slug)) {
     return { error: "Storefront link must be lowercase letters, numbers, and hyphens only." };
@@ -48,6 +53,7 @@ export async function signupAction(_prev: SignupState, formData: FormData): Prom
       name: restaurantName,
       ownerEmail: email,
       ownerPassword: password,
+      ownerPhone: phone,
       isOpen: false, // closed until the owner has built a menu and is ready to take orders
     });
   } catch (err) {

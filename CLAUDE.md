@@ -514,3 +514,9 @@ From the user's pricing proposal. Monthly prices were already ₹499/₹699/₹9
 - **Verified:** 36/36 server checks against the local DB (every price/saving against the proposal table, quote rules, forged signature, wrong-tenant, replay/duplicate-webhook idempotency, CHRIS100 once-only, live-subscription block, signed webhook) and 16/16 browser checks (public + owner billing pages, CHRIS100 preview ₹499→₹399). **Not verified:** a real Razorpay payment (live keys — only the user completes one).
 - **Not built, deliberately:** the proposal's "additional offers" (free onboarding, free QR setup, annual design bonus, referral/early-renewal discounts) are suggestions, not commitments; its feature lists were NOT applied (inventory/KOT are already in Starter, gating unchanged). The proposal itself says margins are unverified against hosting/gateway costs. Prepaid terms follow the existing refund policy (no retroactive refund) — the user must stand behind that wording (`/pricing` FAQ).
 - Migration `20261214120000_add_prepaid_plan_orders` (additive) applied locally; production applies it via `build:hostinger`.
+
+### Signup mobile number + twice-a-day follow-ups (built 2026-12-23)
+
+- `/signup` requires an Indian mobile number (`src/lib/phone.ts`, stored as 10 digits in `Tenant.ownerPhone`). Format check only — no OTP, so it can't prove the number exists.
+- Follow-ups are now 14 emails: two a day (10:00 AM and 6:00 PM IST) for 7 days, counted by emails sent, not by date (`src/lib/trial-followup.ts`). **Needs two cron jobs** calling `/api/cron/trial-followups` (04:30 and 12:30 UTC). Migration `20261223090000` restarted never-emailed restaurants at email 1.
+- On 2026-12-21 to 23 production SMTP login was failing (`535 Authentication failed`), so no email of any kind was sent.

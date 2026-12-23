@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { listFollowUpOverview, type FollowUpRow } from "@/lib/data/trial-followups";
-import { TRIAL_FOLLOW_UP_LABELS, TRIAL_FOLLOW_UP_STEPS } from "@/lib/trial-followup";
+import { TRIAL_FOLLOW_UP_STEPS } from "@/lib/trial-followup";
 import { resumeFollowUpsAction, stopFollowUpsAction } from "@/app/super-admin/follow-ups/actions";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +23,11 @@ const STATE_LABEL: Record<FollowUpRow["state"], string> = {
   COMPLETED: "Finished",
 };
 
+const STEP_LABELS = Object.fromEntries(TRIAL_FOLLOW_UP_STEPS.map((s) => [s.id, s.label]));
+
+const fmtSlot = (d: Date) =>
+  d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+
 const fmt = (d: Date) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 export default async function FollowUpsPage({ searchParams }: { searchParams: Promise<{ filter?: string }> }) {
@@ -41,7 +46,7 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
       <div>
         <h2 className="text-lg font-semibold text-gray-900">Trial follow-up emails</h2>
         <p className="mt-1 text-sm text-gray-600">
-          Unpaid restaurants get up to {TRIAL_FOLLOW_UP_STEPS.length} emails (sent daily at 10:00 AM IST) until they pay.
+          Unpaid restaurants get up to {TRIAL_FOLLOW_UP_STEPS.length} emails, two a day (10:00 AM and 6:00 PM IST) for 7 days, until they pay.
           Paying restaurants drop off automatically.
         </p>
       </div>
@@ -100,6 +105,11 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
                       {r.name}
                     </Link>
                     <div className="text-xs text-gray-500">{r.ownerEmail ?? "no owner email"}</div>
+                    {r.ownerPhone && (
+                      <a href={`tel:+91${r.ownerPhone}`} className="text-xs text-indigo-600 hover:underline">
+                        {r.ownerPhone}
+                      </a>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-gray-700">{fmt(r.createdAt)}</td>
                   <td className="px-3 py-2 text-gray-700">
@@ -112,8 +122,8 @@ export default async function FollowUpsPage({ searchParams }: { searchParams: Pr
                   <td className="px-3 py-2 text-gray-700">
                     {r.next ? (
                       <>
-                        {TRIAL_FOLLOW_UP_LABELS[r.next.id]}
-                        <div className="text-xs text-gray-500">from {fmt(r.next.dueAt)}</div>
+                        {STEP_LABELS[r.next.id]}
+                        <div className="text-xs text-gray-500">{fmtSlot(r.next.dueAt)}</div>
                       </>
                     ) : (
                       "—"

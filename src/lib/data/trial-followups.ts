@@ -3,8 +3,8 @@ import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "@/lib/prisma";
 import { DEMO_STOREFRONT_SLUG } from "@/lib/contact";
 import {
-  decideFollowUp,
-  followUpDueAt,
+  dueFollowUpStep,
+  nextFollowUpAt,
   TRIAL_FOLLOW_UP_STEPS,
   type TrialFollowUpStepId,
 } from "@/lib/trial-followup";
@@ -14,7 +14,7 @@ import { isEmailConfigured } from "@/lib/notifications/email";
 import { sendTrialFollowUpEmail } from "@/lib/notifications/trial-email";
 
 /**
- * Trial-to-paid follow-up runner, driven daily by
+ * Trial-to-paid follow-up runner, driven twice a day by
  * /api/cron/trial-followups. "Converted" = subscriptionStatus ACTIVE (paid,
  * or activated by the super-admin) — such tenants are never selected, so the
  * emails stop the moment a restaurant pays.
@@ -55,7 +55,8 @@ export async function stopTrialFollowUps(tenantId: string): Promise<boolean> {
 export type FollowUpRunResult = {
   checked: number;
   sent: number;
-  skipped: number;
+  /** Sends the mail server refused; retried on the next run. */
+  failed: number;
   /** Populated on dry runs (and always cheap to return): what went / would go to whom. */
   details: { tenant: string; email: string | null; step: TrialFollowUpStepId }[];
 };
@@ -69,7 +70,7 @@ export async function runTrialFollowUps(opts: {
   // Dormant (touches nothing) until SMTP/Resend credentials exist, so the
   // sequence can't be consumed without ever reaching an inbox.
   if (!opts.dryRun && !isEmailConfigured()) {
-    return { checked: 0, sent: 0, skipped: 0, details: [] };
+    return { checked: 0, sent: 0, failed: 0, details: [] };
   }
   const candidates = await prisma.tenant.findMany({
     where: {
@@ -86,25 +87,18 @@ export async function runTrialFollowUps(opts: {
       createdAt: true,
       trialDays: true,
       trialFollowUpStep: true,
+      trialFollowUpSentAt: true,
       welcomeCouponRedeemedAt: true,
     },
   });
 
-  const result: FollowUpRunResult = { checked: candidates.length, sent: 0, skipped: 0, details: [] };
+  const result: FollowUpRunResult = { checked: candidates.length, sent: 0, failed: 0, details: [] };
 
   for (const t of candidates) {
-    const decision = decideFollowUp(t.createdAt, t.trialDays, t.trialFollowUpStep, now);
-    if (decision.action === "none") continue;
+    const stepIndex = dueFollowUpStep(t.createdAt, t.trialFollowUpStep, t.trialFollowUpSentAt, now);
+    if (stepIndex === null) continue;
 
-    if (decision.action === "skip") {
-      result.skipped++;
-      if (!opts.dryRun) {
-        await prisma.tenant.update({ where: { id: t.id }, data: { trialFollowUpStep: decision.toStep } });
-      }
-      continue;
-    }
-
-    const step = TRIAL_FOLLOW_UP_STEPS[decision.stepIndex];
+    const step = TRIAL_FOLLOW_UP_STEPS[stepIndex];
     const ownerEmail = await getOwnerEmail(t.id);
     result.details.push({ tenant: t.name, email: ownerEmail, step: step.id });
     if (opts.dryRun) continue;
@@ -130,13 +124,16 @@ export async function runTrialFollowUps(opts: {
         welcomeOfferAvailable: !t.welcomeCouponRedeemedAt,
         unsubscribeUrl: `${opts.origin}/api/trial-unsubscribe?t=${encodeURIComponent(token)}`,
       });
-      if (!ok) continue;
+      if (!ok) {
+        result.failed++;
+        continue;
+      }
       result.sent++;
     }
     // A tenant with no owner email on file also advances, so it isn't re-evaluated daily forever.
     await prisma.tenant.update({
       where: { id: t.id },
-      data: { trialFollowUpStep: decision.stepIndex + 1, trialFollowUpSentAt: now },
+      data: { trialFollowUpStep: stepIndex + 1, trialFollowUpSentAt: now },
     });
   }
 
@@ -152,6 +149,7 @@ export type FollowUpRow = {
   name: string;
   slug: string;
   ownerEmail: string | null;
+  ownerPhone: string | null;
   createdAt: Date;
   trial: { kind: "trial"; daysLeft: number } | { kind: "ended" };
   stepsSent: number;
@@ -169,7 +167,7 @@ export async function listFollowUpOverview(): Promise<{ rows: FollowUpRow[]; pai
       orderBy: { createdAt: "desc" },
       take: 300,
       select: {
-        id: true, name: true, slug: true, createdAt: true, trialDays: true,
+        id: true, name: true, slug: true, createdAt: true, trialDays: true, ownerPhone: true,
         trialFollowUpStep: true, trialFollowUpSentAt: true, trialFollowUpsStoppedAt: true,
       },
     }),
@@ -191,6 +189,7 @@ export async function listFollowUpOverview(): Promise<{ rows: FollowUpRow[]; pai
       name: t.name,
       slug: t.slug,
       ownerEmail: ownerByTenant.get(t.id) ?? null,
+      ownerPhone: t.ownerPhone,
       createdAt: t.createdAt,
       trial: st.kind === "trial" ? st : { kind: "ended" },
       stepsSent: t.trialFollowUpStep,
@@ -198,7 +197,7 @@ export async function listFollowUpOverview(): Promise<{ rows: FollowUpRow[]; pai
       next:
         done || t.trialFollowUpsStoppedAt
           ? null
-          : { id: TRIAL_FOLLOW_UP_STEPS[t.trialFollowUpStep].id, dueAt: followUpDueAt(t.trialFollowUpStep, t.createdAt, t.trialDays) },
+          : { id: TRIAL_FOLLOW_UP_STEPS[t.trialFollowUpStep].id, dueAt: nextFollowUpAt(t.createdAt, t.trialFollowUpSentAt, new Date(nowMs)) },
       state,
     };
   });

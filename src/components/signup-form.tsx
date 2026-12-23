@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { signupAction, type SignupState } from "@/app/signup/actions";
+import { normalizeIndianMobile, PHONE_ERROR } from "@/lib/phone";
 
 const initialState: SignupState = { error: null };
 
@@ -18,6 +19,7 @@ function slugify(input: string): string {
 
 export function SignupForm() {
   const [state, formAction, pending] = useActionState(signupAction, initialState);
+  const [phoneWrong, setPhoneWrong] = useState(false);
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [slugResult, setSlugResult] = useState<SlugResult | null>(null);
@@ -128,6 +130,38 @@ export function SignupForm() {
           autoComplete="email"
           className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none"
         />
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <label htmlFor="phone" className="text-sm font-medium text-gray-700">
+          Mobile number
+        </label>
+        <input
+          id="phone"
+          name="phone"
+          type="tel"
+          inputMode="numeric"
+          required
+          maxLength={16}
+          autoComplete="tel-national"
+          placeholder="10-digit mobile number"
+          aria-describedby="phone-error"
+          aria-invalid={phoneWrong}
+          onChange={(e) => {
+            // setCustomValidity makes the browser pop up this message on submit.
+            const ok = normalizeIndianMobile(e.target.value) !== null;
+            e.target.setCustomValidity(ok ? "" : PHONE_ERROR);
+            if (ok) setPhoneWrong(false);
+          }}
+          onBlur={(e) => setPhoneWrong(e.target.value !== "" && normalizeIndianMobile(e.target.value) === null)}
+          onInvalid={() => setPhoneWrong(true)}
+          className="rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-indigo-600 focus:outline-none"
+        />
+        {phoneWrong && (
+          <p id="phone-error" role="alert" className="text-xs text-red-600">
+            {PHONE_ERROR}
+          </p>
+        )}
       </div>
 
       <div className="flex flex-col gap-1">

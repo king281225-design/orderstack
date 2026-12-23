@@ -47,102 +47,132 @@ function layout(opts: {
 
 export function buildTrialFollowUpEmail(input: TrialFollowUpEmailInput): { subject: string; html: string } {
   const name = escapeHtml(input.restaurantName);
+  const rn = input.restaurantName;
   const dash = `${input.origin}/dashboard`;
   const billing = `${dash}/billing`;
   const starter = PLAN_DEFINITIONS.STARTER;
   const price = `₹${(starter.priceCents / 100).toLocaleString("en-IN")}`;
   const storefront = `${input.origin}/r/${input.slug}`;
-  const hasMenu = input.menuItemCount > 0;
+  const link = `<a href="${storefront}">${storefront}</a>`;
   const offer = input.welcomeOfferAvailable
-    ? `<p>Use code <strong>WELCOME100</strong> on your Billing page for <strong>₹100 off</strong> your first plan purchase (any plan) — a one-time offer for new restaurants.</p>`
+    ? `<p>Use code <strong>WELCOME100</strong> on your Billing page for <strong>₹100 off</strong> your first plan purchase (any plan), valid once.</p>`
     : "";
+  // The same sequence reaches restaurants still on trial and ones past it, so
+  // the trial status is stated per email rather than assumed by the topic.
+  const ended = input.trialDaysLeft <= 0;
+  const status = ended
+    ? `<p style="font-size:14px;color:#6b7280">Your free trial has ended. Your menu and data are saved, and choosing a plan switches everything back on. <a href="${billing}">See plans</a></p>`
+    : `<p style="font-size:14px;color:#6b7280">${input.trialDaysLeft} day${input.trialDaysLeft === 1 ? "" : "s"} left in your free trial.</p>`;
 
-  let subject: string;
-  let heading: string;
-  let body: string;
-  let ctaLabel: string;
-  let ctaUrl: string;
+  type Content = { subject: string; heading: string; body: string; ctaLabel: string; ctaUrl: string };
+  const toDashboard = (path: string, label: string) =>
+    ended ? { ctaLabel: "Choose a plan", ctaUrl: billing } : { ctaLabel: label, ctaUrl: `${dash}${path}` };
+  const toBilling = (label: string) => ({ ctaLabel: label, ctaUrl: billing });
 
-  switch (input.step) {
-    case "setup_menu":
-      subject = hasMenu
-        ? `${input.restaurantName}: your menu is in — now share your ordering link`
-        : `Set up ${input.restaurantName} on BhojSetu in 10 minutes`;
-      heading = hasMenu ? "Great start — your menu is live" : "Let's get your menu online";
-      body = hasMenu
-        ? `<p>Hi! <strong>${name}</strong> already has ${input.menuItemCount} menu item${input.menuItemCount === 1 ? "" : "s"} on BhojSetu. Next, add your logo and brand colours so your ordering page looks like <em>your</em> restaurant, then share this link with customers:</p><p><a href="${storefront}">${storefront}</a></p>`
-        : `<p>Hi! You started a free trial for <strong>${name}</strong> — thank you. The quickest way to begin is your menu:</p><ul><li>Photograph your paper menu — we read it for you (AI menu import)</li><li>Or load a sample menu and edit it</li><li>Or add items one by one with photos</li></ul><p>It takes about 10 minutes, and then customers can order straight from your own link.</p>`;
-      ctaLabel = hasMenu ? "Open dashboard" : "Add my menu";
-      ctaUrl = hasMenu ? dash : `${dash}/menu`;
-      break;
-    case "first_orders":
-      subject = `Get your first online order at ${input.restaurantName}`;
-      heading =
+  const content: Record<TrialFollowUpStepId, () => Content> = {
+    menu: () => ({
+      subject: input.menuItemCount > 0 ? `${rn}: your menu is in` : `Set up ${rn} on BhojSetu in 10 minutes`,
+      heading: input.menuItemCount > 0 ? "Great start on your menu" : "Let's get your menu online",
+      body:
+        input.menuItemCount > 0
+          ? `<p><strong>${name}</strong> already has ${input.menuItemCount} menu item${input.menuItemCount === 1 ? "" : "s"}. Add photos so customers order more easily.</p>`
+          : `<p>Photograph your paper menu and we read it for you, load a sample menu and edit it, or add items one by one.</p>`,
+      ...toDashboard("/menu", "Open my menu"),
+    }),
+    share_link: () => ({
+      subject: `Your ordering link for ${rn}`,
+      heading: "Share your link today",
+      body: `<p><strong>${name}</strong> has its own ordering page: ${link}</p><p>Put it on your WhatsApp status, Instagram bio and Google profile.</p>`,
+      ...toDashboard("", "Open dashboard"),
+    }),
+    first_order: () => ({
+      subject: `Get your first online order at ${rn}`,
+      heading:
         input.orderCount > 0
-          ? `You've received ${input.orderCount} order${input.orderCount === 1 ? "" : "s"} — keep it going`
-          : "Three ways to get your first order";
-      body = `<p>Restaurants that get orders in the first week do three things:</p><ol><li><strong>Print your table QR codes</strong> — dine-in customers scan and order from their phone.</li><li><strong>Share your link</strong> on WhatsApp status and Instagram: <a href="${storefront}">${storefront}</a></li><li><strong>Create a coupon</strong> for first-time customers.</li></ol><p>Also try <strong>New Bill</strong>, KOT printing and inventory — all included in your trial.</p>`;
-      ctaLabel = "Print my QR codes";
-      ctaUrl = `${dash}/tables`;
-      break;
-    case "two_days_left": {
-      const left =
-        input.trialDaysLeft > 0
-          ? `${input.trialDaysLeft} day${input.trialDaysLeft === 1 ? "" : "s"}`
-          : "Less than a day";
-      subject = `${left} left in your BhojSetu trial — ${input.restaurantName}`;
-      heading = "Your free trial is almost over";
-      body = `<p>The free trial for <strong>${name}</strong> ends soon. After that the dashboard pauses until you pick a plan — your menu and data stay safe either way.</p><p>Plans start at <strong>${price}/month</strong> (${starter.label}) — menu, orders, billing, QR ordering, inventory and KOT all included.</p>${offer}`;
-      ctaLabel = "Choose a plan";
-      ctaUrl = billing;
-      break;
-    }
-    case "trial_ended":
-      subject = `Your BhojSetu trial has ended — keep ${input.restaurantName} running`;
-      heading = "Your free trial has ended";
-      body = `<p>The trial for <strong>${name}</strong> is over, so your dashboard is paused. Nothing is lost — your menu, settings and orders are saved, and picking a plan switches everything back on instantly.</p><p>${starter.label} plan: <strong>${price}/month</strong>. No setup fees.</p>${offer}`;
-      ctaLabel = "Reactivate my restaurant";
-      ctaUrl = billing;
-      break;
-    case "welcome_offer":
-      subject = input.welcomeOfferAvailable
-        ? `₹100 off to bring ${input.restaurantName} back on BhojSetu`
-        : `${input.restaurantName} is waiting on BhojSetu`;
-      heading = input.welcomeOfferAvailable ? "₹100 off your first month" : "Your restaurant is waiting";
-      body = `<p>We've saved <strong>${name}</strong>'s menu and settings for you.</p>${
-        input.welcomeOfferAvailable
-          ? `<p>Use code <strong>WELCOME100</strong> on the Billing page — <strong>₹100 off</strong> your first plan purchase (any plan, from ${price}/month), valid once.</p>`
-          : `<p>Pick a plan from ${price}/month and your ordering page, billing and KOT are back instantly.</p>`
-      }`;
-      ctaLabel = "Go to Billing";
-      ctaUrl = billing;
-      break;
-    case "need_help":
-      subject = `Need a hand setting up ${input.restaurantName}?`;
-      heading = "Can we help you get going?";
-      body = `<p>We noticed <strong>${name}</strong> hasn't continued after the trial. If something wasn't clear, didn't work, or the price wasn't right — tell us. We can walk you through setup on a call, help import your menu, or answer anything about pricing.</p><p>Reply to this email or WhatsApp us — a real person will help.</p>`;
-      ctaLabel = "Chat with us on WhatsApp";
-      ctaUrl = buildWhatsAppUrl(`Hi, I need help with BhojSetu for ${input.restaurantName}`);
-      break;
-    case "plans_recap":
-      subject = `What ${input.restaurantName} gets from ${price}/month on BhojSetu`;
-      heading = "Everything in one simple plan";
-      body = `<p>A quick recap of what <strong>${name}</strong> can switch back on:</p><ul><li>Your own online ordering page with UPI &amp; cash on delivery</li><li>Fast billing with GST invoices and thermal printing</li><li>QR table ordering for dine-in</li><li>KOT slips for the kitchen, plus inventory &amp; low-stock alerts</li></ul><p>From <strong>${price}/month</strong>, or save with the yearly plan.</p>${offer}`;
-      ctaLabel = "See plans";
-      ctaUrl = billing;
-      break;
-    case "last_note":
-      subject = `A last note from BhojSetu about ${input.restaurantName}`;
-      heading = "This is our last email";
-      body = `<p>We don't want to crowd your inbox, so this is the final reminder about <strong>${name}</strong>. Your menu and data are still saved, and you can come back any time by choosing a plan.</p><p>Thank you for trying BhojSetu — we hope to serve your restaurant soon.</p>`;
-      ctaLabel = "Choose a plan";
-      ctaUrl = billing;
-      break;
-  }
+          ? `You've received ${input.orderCount} order${input.orderCount === 1 ? "" : "s"}`
+          : "Try a test order",
+      body: `<p>Open ${link} on your phone and place an order. You'll see it arrive on your dashboard, just as a customer's would.</p>`,
+      ...toDashboard("", "Watch my orders"),
+    }),
+    qr_tables: () => ({
+      subject: `QR ordering for the tables at ${rn}`,
+      heading: "Customers scan and order",
+      body: `<p>Print a QR code for each table, or one for your counter. Customers order from their own phone.</p>`,
+      ...toDashboard("/tables", "Print my QR codes"),
+    }),
+    billing: () => ({
+      subject: `Faster billing at ${rn}`,
+      heading: "Make a bill in seconds",
+      body: `<p><strong>New Bill</strong> prints GST invoices on a thermal or A4 printer, and every sale is recorded.</p>`,
+      ...toDashboard("/orders/new", "Make a bill"),
+    }),
+    kot: () => ({
+      subject: `Kitchen tickets for ${rn}`,
+      heading: "Send orders straight to the kitchen",
+      body: `<p>KOT slips show the kitchen exactly what to cook, split by station if you have more than one.</p>`,
+      ...toDashboard("/kot", "Open KOT"),
+    }),
+    inventory: () => ({
+      subject: `Know before ${rn} runs out`,
+      heading: "Stock that counts itself",
+      body: `<p>Stock goes down as you sell, and you get an alert when something is running low.</p>`,
+      ...toDashboard("/inventory", "Set up inventory"),
+    }),
+    coupons: () => ({
+      subject: `Bring customers back to ${rn}`,
+      heading: "Turn one order into many",
+      body: `<p>Your <strong>Customers</strong> page shows who ordered and when, so you know who to invite back.</p>`,
+      ...toDashboard("/customers", "See customers"),
+    }),
+    branding: () => ({
+      subject: `Make the ordering page look like ${rn}`,
+      heading: "Your logo, your colours",
+      body: `<p>Add your logo, colours and tagline, plus your UPI ID so customers can pay you directly.</p>`,
+      ...toDashboard("/branding", "Add my branding"),
+    }),
+    help: () => ({
+      subject: `Need a hand setting up ${rn}?`,
+      heading: "We can set it up with you",
+      body: `<p>If anything was unclear or didn't work, tell us. A real person will help you with your menu, QR codes or billing.</p>`,
+      ctaLabel: "Chat with us on WhatsApp",
+      ctaUrl: buildWhatsAppUrl(`Hi, I need help with BhojSetu for ${rn}`),
+    }),
+    pricing: () => ({
+      subject: `${rn} on BhojSetu from ${price}/month`,
+      heading: "What it costs",
+      body: `<p>The ${starter.label} plan is <strong>${price}/month</strong>: menu, orders, billing, QR ordering, inventory and KOT. No setup fees.</p>${offer}`,
+      ...toBilling("See plans"),
+    }),
+    welcome_offer: () => ({
+      subject: input.welcomeOfferAvailable ? `₹100 off for ${rn}` : `${rn}: pick your plan`,
+      heading: input.welcomeOfferAvailable ? "₹100 off your first plan" : "Choose your plan",
+      body: offer || `<p>Plans start at ${price}/month.</p>`,
+      ...toBilling("Go to Billing"),
+    }),
+    plans_recap: () => ({
+      subject: `Everything ${rn} gets on BhojSetu`,
+      heading: "One plan, the whole counter",
+      body: `<ul><li>Your own ordering page with UPI and cash on delivery</li><li>Billing with GST invoices</li><li>QR table ordering</li><li>KOT slips and low-stock alerts</li></ul><p>From <strong>${price}/month</strong>.</p>${offer}`,
+      ...toBilling("Choose a plan"),
+    }),
+    last_note: () => ({
+      subject: `A last note from BhojSetu about ${rn}`,
+      heading: "This is our last email",
+      body: `<p>We won't send more reminders about <strong>${name}</strong>. Your menu and data are saved, and you can come back any time by choosing a plan.</p>`,
+      ...toBilling("Choose a plan"),
+    }),
+  };
 
+  const c = content[input.step]();
   return {
-    subject,
-    html: layout({ heading, bodyHtml: body, ctaLabel, ctaUrl, unsubscribeUrl: input.unsubscribeUrl }),
+    subject: c.subject,
+    html: layout({
+      heading: c.heading,
+      bodyHtml: c.body + status,
+      ctaLabel: c.ctaLabel,
+      ctaUrl: c.ctaUrl,
+      unsubscribeUrl: input.unsubscribeUrl,
+    }),
   };
 }
 
