@@ -113,7 +113,7 @@ export function SpinAndWinModal({ slug, onClose }: { slug: string; onClose: () =
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Christmas Spin and Win"
+      aria-label="Spin and Win"
       onClick={onClose}
     >
       <div
@@ -131,7 +131,7 @@ export function SpinAndWinModal({ slug, onClose }: { slug: string; onClose: () =
           ✕
         </button>
 
-        <h2 className="text-lg font-semibold text-gray-900">🎄 Spin &amp; Win</h2>
+        <h2 className="text-lg font-semibold text-gray-900">🎁 Spin &amp; Win</h2>
 
         {won ? (
           <div className="mt-3 flex flex-col items-center gap-2">

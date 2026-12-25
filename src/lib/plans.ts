@@ -1,5 +1,5 @@
 import type { BillingPeriod, PlanTier } from "@prisma/client";
-import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal";
+import { currentSeason, type Season } from "@/lib/seasonal";
 
 /** Free dashboard trial length — measured from the tenant's createdAt (see src/proxy.ts). */
 export const TRIAL_DAYS = 7;
@@ -271,19 +271,13 @@ export const FEATURE_LABELS: Record<Feature, string> = {
   deliveryAggregator: "Zomato / Swiggy integration",
   multiStore: "Multi-store (several outlets, one account)",
   waiterCall: "Call-waiter button on the menu page",
-  christmasCampaign: "Christmas campaign (seasonal — Spin & Win, snow theme)",
+  christmasCampaign: "Seasonal campaign (Christmas / New Year — Spin & Win, festive theme)",
 };
 
-// The seasonal Christmas layer (src/app/dashboard/christmas, src/components/
-// storefront/christmas/*) is on for every restaurant on every plan while the
-// season switch is on (src/lib/seasonal.ts). A super-admin "Force off"
-// override still removes it from one restaurant.
-const SEASONAL_FEATURES: Feature[] = CHRISTMAS_THEME_ENABLED ? ["christmasCampaign"] : [];
 const FEATURES_BY_TIER: Record<PlanTier, ReadonlySet<Feature>> = {
-  STARTER: new Set([...SEASONAL_FEATURES, "menu", "orders", "tables", "billing", "inventory", "kot", "waiterCall"]),
-  ADVANCED: new Set([...SEASONAL_FEATURES, "menu", "orders", "tables", "billing", "inventory", "kot", "coupons", "loyalty", "analytics", "multiStore", "waiterCall"]),
+  STARTER: new Set(["menu", "orders", "tables", "billing", "inventory", "kot", "waiterCall"]),
+  ADVANCED: new Set(["menu", "orders", "tables", "billing", "inventory", "kot", "coupons", "loyalty", "analytics", "multiStore", "waiterCall"]),
   BUSINESS: new Set([
-    ...SEASONAL_FEATURES,
     "menu",
     "orders",
     "tables",
@@ -302,6 +296,10 @@ const FEATURES_BY_TIER: Record<PlanTier, ReadonlySet<Feature>> = {
 };
 
 export function tierHasFeature(tier: PlanTier, feature: Feature): boolean {
+  // The seasonal layer is on for every plan while a season is running (a
+  // super-admin "Force off" still removes it from one restaurant). The key
+  // keeps its original name because saved overrides use it.
+  if (feature === "christmasCampaign") return currentSeason() !== null;
   return FEATURES_BY_TIER[tier].has(feature);
 }
 
@@ -337,4 +335,9 @@ export function tenantHasFeature(
   const overrides = parseFeatureOverrides(tenant.featureOverrides);
   if (feature in overrides) return Boolean(overrides[feature]);
   return tierHasFeature(tenant.planTier, feature);
+}
+
+/** The seasonal theme this restaurant should show right now, or null. */
+export function tenantSeason(tenant: { planTier: PlanTier; featureOverrides?: unknown }): Season | null {
+  return tenantHasFeature(tenant, "christmasCampaign") ? currentSeason() : null;
 }

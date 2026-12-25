@@ -1,5 +1,6 @@
 "use client";
 
+import { SEASON_EMOJI, type Season } from "@/lib/seasonal";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
@@ -208,7 +209,7 @@ export function DashboardShell({
   banner,
   notices,
   storeSwitcher,
-  christmasOn,
+  season,
   children,
 }: {
   tenantName: string;
@@ -225,15 +226,8 @@ export function DashboardShell({
   notices?: ReactNode;
   /** Business accounts only: the "Current store" dropdown. */
   storeSwitcher?: ReactNode;
-  /**
-   * The "christmasCampaign" feature (seasonal, see src/lib/seasonal.ts).
-   * Deliberately the most
-   * restrained of the three theme surfaces (storefront/marketing/dashboard):
-   * no snow, no animation, no change to any color that carries real meaning
-   * (order-status badges, nav active state). Just a thin candy-cane divider
-   * and a small emoji next to the restaurant name.
-   */
-  christmasOn?: boolean;
+  /** The running seasonal theme, if any (src/lib/seasonal.ts) — a header accent and an emoji by the name. */
+  season?: Season | null;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -271,7 +265,7 @@ export function DashboardShell({
     }`;
 
   return (
-    <div className={`ds flex min-h-screen bg-[var(--ds-bg)] text-[var(--ds-text)] ${christmasOn ? "christmas-theme-subtle" : ""}`}>
+    <div className={`ds flex min-h-screen bg-[var(--ds-bg)] text-[var(--ds-text)] ${season ? `${season}-theme-subtle` : ""}`}>
       {/* LEFT RAIL (md and up) */}
       <aside className="sticky top-0 hidden h-screen w-[76px] shrink-0 flex-col items-center gap-1.5 bg-[var(--ds-rail)] py-5 md:flex print:hidden">
         <Link
@@ -418,7 +412,7 @@ export function DashboardShell({
         <header className="hidden min-h-[68px] shrink-0 flex-wrap items-center gap-x-[18px] gap-y-2 py-2 border-b border-[var(--ds-border)] bg-[var(--ds-bg)] px-7 md:flex print:hidden">
           <div className="flex min-w-0 flex-col gap-px">
             <h1 className="ds-serif m-0 truncate text-xl font-semibold tracking-[-0.01em]">
-              {christmasOn && <span aria-hidden="true">🎄 </span>}
+              {season && <span aria-hidden="true">{SEASON_EMOJI[season]} </span>}
               {tenantName}
             </h1>
             <span className="text-xs text-[var(--ds-muted)]">
@@ -457,7 +451,7 @@ export function DashboardShell({
             </Link>
             <div className="min-w-0 flex-1">
               <div className="ds-serif truncate text-base font-semibold leading-[1.1]">
-                {christmasOn && <span aria-hidden="true">🎄 </span>}
+                {season && <span aria-hidden="true">{SEASON_EMOJI[season]} </span>}
                 {tenantName}
               </div>
               <div className="text-[11px] text-[var(--ds-muted)]">{activeLabel}</div>

@@ -20,7 +20,7 @@ export async function setChristmasSpinPoolAction(
   // same pattern as createCouponAction.
   const tenant = await getTenantById(session.tenantId);
   if (!tenant || !tenantHasFeature(tenant, "christmasCampaign")) {
-    return { error: "The Christmas campaign isn't enabled for your account." };
+    return { error: "The seasonal campaign isn't running for your account." };
   }
 
   const submittedIds = formData.getAll("couponId").map(String);

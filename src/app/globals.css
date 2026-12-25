@@ -1007,3 +1007,104 @@ html:not(.fx-on) :is(
 html:not(.fx-on) .animate-hero-logo::after {
   animation-play-state: paused;
 }
+
+/* ---------------------------------------------------------------------
+   New Year 2027 theme (season calendar: src/lib/seasonal.ts). Re-points the
+   shared --xmas-* tokens to midnight navy/violet inside the New Year
+   wrappers, so the ribbon, divider, pill buttons and headings are reused
+   as they are. Tenant --brand-* colors are still never replaced.
+   --------------------------------------------------------------------- */
+.newyear-theme,
+.newyear-theme-marketing {
+  --xmas-cream: #f7f1ff;
+  --xmas-cream-deep: #ddd0f5;
+  --xmas-maroon: #5b21b6;
+  --xmas-maroon-deep: #1e1147;
+  --xmas-green: #3b1d72;
+  --xmas-green-deep: #0d0f2b;
+  --xmas-teal: #2a1650;
+  --xmas-navy: #070b1f;
+}
+.newyear-theme button[type="submit"],
+.newyear-theme-marketing .xmas-cta-ring {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--xmas-gold) 35%, transparent);
+}
+.newyear-theme .xmas-card-accent {
+  position: relative;
+  border-top: 3px dashed var(--xmas-gold);
+}
+.newyear-theme .xmas-card-accent::before {
+  content: "✨";
+  position: absolute;
+  top: -0.65em;
+  left: 0.75em;
+  font-size: 0.85em;
+  line-height: 1;
+}
+.newyear-theme-subtle header {
+  border-bottom-color: var(--xmas-gold);
+  border-bottom-width: 3px;
+}
+.ny-sky {
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 0%, color-mix(in srgb, #7c3aed 40%, transparent), transparent 70%),
+    linear-gradient(180deg, #1e1147, #0d0f2b 55%, #070b1f);
+}
+.ny-confetti {
+  position: absolute;
+  top: -16px;
+  border-radius: 1px;
+  opacity: 0;
+  animation: ny-fall linear infinite;
+}
+@keyframes ny-fall {
+  0% {
+    transform: translate(0, 0) rotate(0deg);
+    opacity: 0;
+  }
+  8%,
+  85% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(30px, 105vh) rotate(720deg);
+    opacity: 0;
+  }
+}
+.ny-spark {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 999px;
+  opacity: 0;
+  animation: ny-burst 4.2s ease-out infinite;
+}
+@keyframes ny-burst {
+  0% {
+    transform: rotate(var(--ny-angle)) translateX(0) scale(1.4);
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  35% {
+    transform: rotate(var(--ny-angle)) translateX(var(--ny-radius)) scale(1);
+    opacity: 0.9;
+  }
+  55%,
+  100% {
+    transform: rotate(var(--ny-angle)) translateX(calc(var(--ny-radius) * 1.15)) scale(0.3);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ny-confetti {
+    display: none;
+  }
+  /* A single still burst instead of motion. */
+  .ny-spark {
+    animation: none;
+    opacity: 0.6;
+    transform: rotate(var(--ny-angle)) translateX(var(--ny-radius));
+  }
+}

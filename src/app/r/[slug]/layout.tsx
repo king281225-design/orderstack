@@ -8,7 +8,9 @@ import { CartBar } from "@/components/storefront/cart-bar";
 import { PromoBar } from "@/components/storefront/promo-bar";
 import { WaiterCallButton } from "@/components/storefront/waiter-call-button";
 import { StorefrontFooter } from "@/components/storefront/storefront-footer";
-import { tenantHasFeature } from "@/lib/plans";
+import { tenantHasFeature, tenantSeason } from "@/lib/plans";
+import { Confetti } from "@/components/newyear/confetti";
+import { NewYearSkyline } from "@/components/newyear/newyear-skyline";
 import { Snowfall } from "@/components/storefront/christmas/snowfall";
 import { AfterInteraction } from "@/components/christmas/after-interaction";
 import { SpinEntryPoint } from "@/components/storefront/christmas/spin-entry-point";
@@ -32,12 +34,12 @@ export default async function StorefrontLayout({
   if (!tenant || tenant.status === "SUSPENDED") notFound();
 
   const activeCoupons = await getActivePromotableCoupons(tenant.id);
-  // On for every restaurant during the season unless a super-admin forced it
+  // On for every restaurant during a season unless a super-admin forced it
   // off — see src/lib/seasonal.ts.
-  const christmasOn = tenantHasFeature(tenant, "christmasCampaign");
+  const season = tenantSeason(tenant);
   // Spin & Win is offered only once the owner has picked prize coupons, so a
   // restaurant that never set it up doesn't show a wheel with nothing to win.
-  const hasSpinPrizes = christmasOn && (await getSpinPool(tenant.id)).length > 0;
+  const hasSpinPrizes = season !== null && (await getSpinPool(tenant.id)).length > 0;
 
   const themeVars = {
     "--brand-primary": tenant.colorPrimary,
@@ -62,14 +64,10 @@ export default async function StorefrontLayout({
               }
             : {}),
         }}
-        className={`flex min-h-screen flex-col bg-[var(--brand-accent)] ${christmasOn ? "christmas-theme" : ""}`}
+        className={`flex min-h-screen flex-col bg-[var(--brand-accent)] ${season ? `${season}-theme` : ""}`}
       >
-        {christmasOn && (
-          <AfterInteraction>
-            <Snowfall />
-          </AfterInteraction>
-        )}
-        {christmasOn && <SantaLoader />}
+        {season && <AfterInteraction>{season === "christmas" ? <Snowfall /> : <Confetti />}</AfterInteraction>}
+        {season === "christmas" && <SantaLoader />}
         {/* Depth via a gradient + shadow derived from the tenant's own colorPrimary
             (color-mix, not a hardcoded color) rather than a flat fill — richer
             without overriding what the owner actually picked in branding. */}
@@ -105,12 +103,13 @@ export default async function StorefrontLayout({
             {tenant.isOpen ? "Open now" : "Closed"}
           </span>
         </header>
-        {christmasOn && <XmasDivider />}
+        {season && <XmasDivider />}
 
         <PromoBar coupons={activeCoupons} />
 
         <main className="flex-1 pb-20">{children}</main>
-        {christmasOn && <XmasSkyline />}
+        {season === "christmas" && <XmasSkyline />}
+        {season === "newyear" && <NewYearSkyline />}
         <StorefrontFooter
           name={tenant.name}
           tagline={tenant.tagline}

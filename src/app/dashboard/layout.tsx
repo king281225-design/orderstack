@@ -13,7 +13,7 @@ import { listOrdersForTenant } from "@/lib/data/orders";
 import { listPendingWaiterCalls } from "@/lib/data/waiter-calls";
 import { acknowledgeWaiterCallAction, dismissOnboardingAction, toggleOpenAction } from "@/app/dashboard/actions";
 import { logoutAction } from "@/app/logout/actions";
-import { tenantHasFeature, trialState } from "@/lib/plans";
+import { tenantHasFeature, tenantSeason, trialState } from "@/lib/plans";
 import { listAccessibleStores } from "@/lib/data/business";
 import { switchStoreAction } from "@/app/dashboard/business/actions";
 import { StoreSwitcher } from "@/components/business/store-switcher";
@@ -64,7 +64,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
     ? await listAccessibleStores(session.sub, session.tenantId)
     : { business: null, stores: [] };
   const showBusinessNav = isOwnerSelf && (tenantHasFeature(tenant, "multiStore") || Boolean(business));
-  const christmasOn = tenantHasFeature(tenant, "christmasCampaign");
+  const season = tenantSeason(tenant);
 
   const links: DashboardNavLink[] = [
     { href: "/dashboard", label: "Orders" },
@@ -83,7 +83,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           { href: "/dashboard/branding", label: "Settings" },
           ...(tenantHasFeature(tenant, "coupons") ? [{ href: "/dashboard/coupons", label: "Coupons" }] : []),
           { href: "/dashboard/tables/board", label: "Tables" },
-          ...(tenantHasFeature(tenant, "christmasCampaign") ? [{ href: "/dashboard/christmas", label: "🎄 Christmas" }] : []),
+          ...(season ? [{ href: "/dashboard/christmas", label: season === "christmas" ? "🎄 Christmas" : "🎉 New Year" }] : []),
           ...(tenantHasFeature(tenant, "staff") ? [{ href: "/dashboard/staff", label: "Staff" }] : []),
           ...(tenantHasFeature(tenant, "deliveryAggregator")
             ? [{ href: "/dashboard/integrations", label: "Integrations" }]
@@ -101,7 +101,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
         tenantName={tenant.name}
         tenantSlug={tenant.slug}
         isOpen={tenant.isOpen}
-        christmasOn={christmasOn}
+        season={season}
         roleLabel={isOwner ? "Owner" : "Staff"}
         links={links}
         logoutAction={logoutAction}

@@ -1,5 +1,6 @@
 "use client";
 
+import { SEASON_EMOJI, type Season } from "@/lib/seasonal";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -28,7 +29,7 @@ export function CheckoutForm({
   gstRate,
   businessState,
   deliveryZone,
-  christmasOn,
+  season,
 }: {
   slug: string;
   restaurantName: string;
@@ -40,8 +41,8 @@ export function CheckoutForm({
   businessState: string | null;
   /** Null if the owner hasn't set a delivery radius — the whole zone check is then a no-op. */
   deliveryZone: DeliveryZone | null;
-  /** The seasonal "christmasCampaign" feature — gates the Spin & Win prize auto-apply and the festive loyalty-tier label below. */
-  christmasOn?: boolean;
+  /** The running seasonal theme, if any — gates the Spin & Win prize auto-apply and the festive loyalty-tier label below. */
+  season?: Season | null;
 }) {
   const { lines, totalCents, clear, tableLabel } = useCart();
   const router = useRouter();
@@ -127,7 +128,7 @@ export function CheckoutForm({
   // against a zero subtotal showed the prize as ₹0 off.
   const prizeAppliedRef = useRef(false);
   useEffect(() => {
-    if (!christmasOn || totalCents <= 0 || prizeAppliedRef.current) return;
+    if (!season || totalCents <= 0 || prizeAppliedRef.current) return;
     prizeAppliedRef.current = true;
     let stashedCode: string | null = null;
     try {
@@ -150,7 +151,7 @@ export function CheckoutForm({
       }
       setAppliedCoupon({ code: result.code!, discountCents: result.discountCents! });
     });
-  }, [slug, christmasOn, totalCents]);
+  }, [slug, season, totalCents]);
 
   // Loyalty points — checked on demand (not auto-looked-up as the customer
   // types) so a stray keystroke in the phone field never fires a lookup.
@@ -447,9 +448,9 @@ export function CheckoutForm({
               className="mt-0.5"
             />
             <span>
-              {christmasOn && (
+              {season && (
                 <>
-                  🎄 You&apos;re a <strong>{loyaltyTierLabel(loyalty.totalSpentCents)} member</strong>!{" "}
+                  {SEASON_EMOJI[season]} You&apos;re a <strong>{loyaltyTierLabel(loyalty.totalSpentCents)} member</strong>!{" "}
                 </>
               )}
               You have <strong>{loyalty.pointsBalance} points</strong> (worth{" "}

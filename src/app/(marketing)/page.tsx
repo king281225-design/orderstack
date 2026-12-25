@@ -12,7 +12,8 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { SITE_URL, SITE_NAME, ORG_JSON_LD_ID } from "@/lib/site";
 import { PLAN_DEFINITIONS, PLAN_TIERS } from "@/lib/plans";
 import { HOME_FAQS as FAQS } from "@/lib/home-faqs";
-import { CHRISTMAS_THEME_ENABLED } from "@/lib/seasonal";
+import { currentSeason } from "@/lib/seasonal";
+import { NewYearHomeBanner } from "@/components/newyear/newyear-home-banner";
 import { XmasHomeBanner } from "@/components/christmas/xmas-home-banner";
 import { SantaLoader } from "@/components/storefront/christmas/santa-loader";
 
@@ -102,6 +103,8 @@ export default async function Home() {
     redirect(session.role === "SUPER_ADMIN" ? "/super-admin" : "/dashboard");
   }
 
+  const season = currentSeason();
+
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-gradient-to-br from-indigo-50 via-white to-violet-50 dark:from-[#0f0b08] dark:via-[#1a120c] dark:to-[#3d1c05]">
       <JsonLd data={faqJsonLd} />
@@ -109,7 +112,8 @@ export default async function Home() {
       <div className="absolute right-4 top-4 z-20">
         <ThemeToggle />
       </div>
-      {CHRISTMAS_THEME_ENABLED && (
+      {season === "newyear" && <NewYearHomeBanner />}
+      {season === "christmas" && (
         <>
           {/* Widest homepage section is max-w-5xl (1024px) — the scene uses it to decide whether the side trees fit. */}
           <SantaLoader contentWidthPx={1024} />

@@ -2,7 +2,7 @@ import { requireOwnerSession } from "@/lib/auth";
 import { getTenantById } from "@/lib/data/tenants";
 import { listCouponsForTenant } from "@/lib/data/coupons";
 import { listRecentSpins } from "@/lib/data/christmas";
-import { tenantHasFeature } from "@/lib/plans";
+import { tenantSeason } from "@/lib/plans";
 import { SpinPoolForm } from "@/components/christmas/spin-pool-form";
 
 export default async function ChristmasCampaignPage() {
@@ -13,10 +13,10 @@ export default async function ChristmasCampaignPage() {
   // Off only outside the season or when a super-admin forced it off for this
   // restaurant (src/lib/seasonal.ts). Deliberately not UpgradeRequired (that
   // component assumes a paid tier unlocks the feature, which isn't true here).
-  if (!tenantHasFeature(tenant, "christmasCampaign")) {
+  if (!tenantSeason(tenant)) {
     return (
       <div className="rounded-lg border border-dashed border-gray-300 bg-white dark:bg-[#241d17] p-6 text-center">
-        <p className="text-sm font-medium text-gray-900">The Christmas campaign isn&apos;t enabled for your account.</p>
+        <p className="text-sm font-medium text-gray-900">The seasonal campaign isn&apos;t running for your account.</p>
         <p className="mt-1 text-sm text-gray-500">Ask the platform team if you&apos;d like it turned on for this season.</p>
       </div>
     );
@@ -33,7 +33,7 @@ export default async function ChristmasCampaignPage() {
   return (
     <div className="flex flex-col gap-6">
       <section>
-        <h2 className="mb-1 text-lg font-semibold text-gray-900">🎄 Christmas Spin &amp; Win</h2>
+        <h2 className="mb-1 text-lg font-semibold text-gray-900">{tenantSeason(tenant) === "christmas" ? "🎄 Christmas" : "🎉 New Year"} Spin &amp; Win</h2>
         <p className="mb-3 text-sm text-gray-500">
           Pick which of your existing coupons customers can win by spinning the wheel on your storefront. The
           Spin &amp; Win button appears on your storefront once you save at least one coupon here. Every spin wins
