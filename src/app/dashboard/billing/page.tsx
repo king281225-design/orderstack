@@ -125,7 +125,7 @@ export default async function BillingPage({
         )}
       </section>
 
-      {/* Shown only while this restaurant can still use CHRIS100 (the server re-checks at checkout). */}
+      {/* Shown only while this restaurant can still use NEWYEAR100 (the server re-checks at checkout). */}
       {razorpayReady && !isActive && !chrisUsed && <CouponBanner className="rounded-lg border" />}
 
       {razorpayReady && !isActive && keyId && (

@@ -556,7 +556,7 @@ enum PlanOrderStatus {
 }
 
 /// A one-time payment for a plan term — either a prepaid 3/6/12-month term, or
-/// one month bought with the CHRIS100 code. Created before the Razorpay
+/// one month bought with the NEWYEAR100 code. Created before the Razorpay
 /// checkout opens (so the amount and term are fixed server-side and the
 /// webhook can still activate it if the browser never reports back), flipped to
 /// PAID exactly once on a verified payment, which also writes the

@@ -20,7 +20,7 @@ import { WelcomeCouponForm } from "@/components/billing/welcome-coupon-form";
  *
  * Every plan sells 3/6/12 months as prepaid one-time payments (see
  * src/lib/data/plan-orders.ts); the old recurring Annual is no longer sold.
- * Coupon codes (WELCOME100 / CHRIS100) only ever
+ * Coupon codes (WELCOME100 / NEWYEAR100) only ever
  * discount a single monthly purchase, so the box shows on Monthly alone and
  * never beside a multi-month price.
  */
@@ -31,7 +31,7 @@ export function PlanCards({
 }: {
   keyId: string;
   restaurantName: string;
-  /** True while at least one of WELCOME100 / CHRIS100 can still be used by this restaurant. */
+  /** True while at least one of WELCOME100 / NEWYEAR100 can still be used by this restaurant. */
   couponAvailable: boolean;
 }) {
   const [term, setTerm] = useState<PlanTerm>(1);

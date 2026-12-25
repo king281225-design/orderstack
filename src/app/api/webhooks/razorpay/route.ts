@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true }); // nothing to do, but don't fail the webhook
   }
 
-  // A restaurant paying for a plan term (prepaid months / CHRIS100) rather than a
+  // A restaurant paying for a plan term (prepaid months / NEWYEAR100) rather than a
   // customer paying for food. Only a captured payment gives plan time — an
   // authorized-but-uncaptured one can still fall through.
   if (await isPlanOrder(payment.order_id)) {

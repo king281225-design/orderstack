@@ -3,8 +3,9 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { PlanTier } from "@prisma/client";
 import {
-  CHRIS_COUPON_CODE,
-  CHRIS_COUPON_DISCOUNT_CENTS,
+  NEWYEAR_COUPON_CODE,
+  NEWYEAR_COUPON_DISCOUNT_CENTS,
+  RETIRED_COUPON_CODE,
   PLAN_DEFINITIONS,
   PLAN_TIERS,
   getPrepaidPricing,
@@ -15,7 +16,7 @@ import { createRazorpayOrder, verifyCheckoutSignature } from "@/lib/payments/raz
 
 /**
  * One-time plan payments (see the PlanOrder model): a prepaid 3/6/12-month
- * term for Advanced/Business, or a single month bought with CHRIS100. The
+ * term for Advanced/Business, or a single month bought with NEWYEAR100. The
  * price and term are decided here on the server before Razorpay's checkout
  * opens and are never taken from the client again afterwards — the browser
  * only reports "this Razorpay order was paid", and the amount credited is
@@ -27,7 +28,7 @@ export class PlanOrderError extends Error {}
 
 export type PlanQuote = {
   tier: PlanTier;
-  /** 1 = a single month (CHRIS100 purchases only); 3/6/12 = prepaid terms. */
+  /** 1 = a single month (NEWYEAR100 purchases only); 3/6/12 = prepaid terms. */
   months: number;
   couponCode: string | null;
   originalPriceCents: number;
@@ -47,7 +48,7 @@ export function addMonths(from: Date, months: number): Date {
 }
 
 export async function hasRedeemedChrisCoupon(tenantId: string): Promise<boolean> {
-  const used = await prisma.subscriptionPurchase.count({ where: { tenantId, couponCode: CHRIS_COUPON_CODE } });
+  const used = await prisma.subscriptionPurchase.count({ where: { tenantId, couponCode: { in: [NEWYEAR_COUPON_CODE, RETIRED_COUPON_CODE] } } });
   return used > 0;
 }
 
@@ -82,16 +83,16 @@ export async function quotePlanOrder(
   const code = (rawCode ?? "").trim().toUpperCase();
 
   if (months === 1) {
-    if (code !== CHRIS_COUPON_CODE) throw new PlanOrderError("That coupon code isn't valid.");
+    if (code !== NEWYEAR_COUPON_CODE) throw new PlanOrderError("That coupon code isn't valid.");
     if (await hasRedeemedChrisCoupon(tenantId)) {
-      throw new PlanOrderError(`${CHRIS_COUPON_CODE} has already been used on this account.`);
+      throw new PlanOrderError(`${NEWYEAR_COUPON_CODE} has already been used on this account.`);
     }
     const originalPriceCents = PLAN_DEFINITIONS[tier].priceCents;
-    const discountCents = Math.min(CHRIS_COUPON_DISCOUNT_CENTS, originalPriceCents);
+    const discountCents = Math.min(NEWYEAR_COUPON_DISCOUNT_CENTS, originalPriceCents);
     return {
       tier,
       months: 1,
-      couponCode: CHRIS_COUPON_CODE,
+      couponCode: NEWYEAR_COUPON_CODE,
       originalPriceCents,
       discountCents,
       finalPriceCents: originalPriceCents - discountCents,

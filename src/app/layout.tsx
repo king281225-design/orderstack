@@ -56,7 +56,7 @@ export const metadata: Metadata = {
   },
 };
 
-// The legal operating entity is Rajat Digital Agency; BhojSetu is its
+// The legal operating entity is R² Digital Agency; BhojSetu is its
 // product/brand name — kept distinct via `brand` (per the visibility audit's
 // recommended schema) so this doesn't read as a business named "BhojSetu".
 const organizationJsonLd = {

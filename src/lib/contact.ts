@@ -39,7 +39,7 @@ export const PHONE_TEL = "tel:+919717821824";
 export const INSTAGRAM_URL = "https://www.instagram.com/bhoj_setu/";
 export const FACEBOOK_URL = "https://www.facebook.com/profile.php?id=61595483454038";
 
-export const BUSINESS_NAME = "Rajat Digital Agency";
+export const BUSINESS_NAME = "R² Digital Agency";
 export const BUSINESS_FOUNDER = "Rajat Mirg";
 export const BUSINESS_EMAIL = "bhojsetu@gmail.com";
 

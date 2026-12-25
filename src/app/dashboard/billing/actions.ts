@@ -18,7 +18,7 @@ import {
   verifyAndActivatePlanOrder,
 } from "@/lib/data/plan-orders";
 import { isRazorpayConfigured, extractRazorpayErrorMessage } from "@/lib/payments/razorpay";
-import { CHRIS_COUPON_CODE, PLAN_TIERS, tierHasPrepaidTerms } from "@/lib/plans";
+import { NEWYEAR_COUPON_CODE, PLAN_TIERS, tierHasPrepaidTerms } from "@/lib/plans";
 import type { BillingPeriod, PlanTier } from "@prisma/client";
 
 export type StartSubscriptionResult = { error: string | null; subscriptionId: string | null };
@@ -80,7 +80,7 @@ export type WelcomeCouponPreviewResult =
   | { error: null; couponCode: string; originalPriceCents: number; discountCents: number; finalPriceCents: number };
 
 function isChrisCode(code: string): boolean {
-  return code.trim().toUpperCase() === CHRIS_COUPON_CODE;
+  return code.trim().toUpperCase() === NEWYEAR_COUPON_CODE;
 }
 
 function planErrorMessage(err: unknown, fallback: string): string {
@@ -89,7 +89,7 @@ function planErrorMessage(err: unknown, fallback: string): string {
 }
 
 /**
- * Live preview as the owner types a code (WELCOME100 or CHRIS100) — never
+ * Live preview as the owner types a code (WELCOME100 or NEWYEAR100) — never
  * trusted for the actual charge, see startDiscountedPlanPurchaseAction. tier is
  * whichever plan card the "have a code?" box lives on. Both codes are for one
  * monthly purchase, and each is its own server-side rule.
@@ -104,7 +104,7 @@ export async function previewWelcomeCouponAction(
       const quote = await quotePlanOrder(session.tenantId, tier, 1, code);
       return {
         error: null,
-        couponCode: CHRIS_COUPON_CODE,
+        couponCode: NEWYEAR_COUPON_CODE,
         originalPriceCents: quote.originalPriceCents,
         discountCents: quote.discountCents,
         finalPriceCents: quote.finalPriceCents,
@@ -160,7 +160,7 @@ export async function startPrepaidPurchaseAction(
   }
 }
 
-/** Confirms any one-time plan payment — a PlanOrder (prepaid / CHRIS100) or the legacy WELCOME100 purchase. */
+/** Confirms any one-time plan payment — a PlanOrder (prepaid / NEWYEAR100) or the legacy WELCOME100 purchase. */
 export async function verifyDiscountedPlanPurchaseAction(
   razorpayOrderId: string,
   razorpayPaymentId: string,

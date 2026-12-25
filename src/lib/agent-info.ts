@@ -1,4 +1,4 @@
-import { PLAN_DEFINITIONS, PLAN_TIERS, PREPAID_MONTHS, getAnnualPricing, getPrepaidPricing, CHRIS_COUPON_CODE, CHRIS_COUPON_DISCOUNT_CENTS } from "@/lib/plans";
+import { PLAN_DEFINITIONS, PLAN_TIERS, PREPAID_MONTHS, getAnnualPricing, getPrepaidPricing, NEWYEAR_COUPON_CODE, NEWYEAR_COUPON_DISCOUNT_CENTS } from "@/lib/plans";
 import { SITE_URL, SITE_NAME } from "@/lib/site";
 import {
   BUSINESS_NAME,
@@ -30,7 +30,7 @@ export const SERVER_VERSION = "1.0.0";
 export const HOME_TITLE = "BhojSetu — Restaurant Ordering & Billing Software for India";
 
 export const PRODUCT_SUMMARY =
-  "BhojSetu is restaurant ordering and billing software for India, built and operated by Rajat Digital Agency. Restaurants get their own online storefront (bhojsetu.in/r/their-name), QR table ordering, KOT by kitchen station, GST-ready billing, inventory with low-stock alerts, and UPI/COD checkout. Flat monthly plans, no per-order commission. 7-day free trial, no credit card required.";
+  "BhojSetu is restaurant ordering and billing software for India, built and operated by R² Digital Agency. Restaurants get their own online storefront (bhojsetu.in/r/their-name), QR table ordering, KOT by kitchen station, GST-ready billing, inventory with low-stock alerts, and UPI/COD checkout. Flat monthly plans, no per-order commission. 7-day free trial, no credit card required.";
 
 export const KEY_FEATURES = [
   "Online storefront for every restaurant at bhojsetu.in/r/<name> — customers order in the browser, no app to install",
@@ -152,7 +152,7 @@ export function buildMarkdown(page: "home" | "pricing"): string {
     ),
     "",
     "Multi-month terms are paid once up front and do not renew automatically.",
-    `Coupon ${CHRIS_COUPON_CODE}: ${inr(CHRIS_COUPON_DISCOUNT_CENTS)} off one monthly plan purchase (monthly plans only, once per restaurant).`,
+    `Coupon ${NEWYEAR_COUPON_CODE}: ${inr(NEWYEAR_COUPON_DISCOUNT_CENTS)} off one monthly plan purchase (monthly plans only, once per restaurant).`,
   ].join("\n");
   const planDetails = pricing.plans
     .map((p) => `### ${p.name} — ${inr(p.monthlyInr * 100)}/month\n\n${p.features.map((f) => `- ${f}`).join("\n")}`)

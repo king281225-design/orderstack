@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { CHRIS_COUPON_CODE, CHRIS_COUPON_DISCOUNT_CENTS, PLAN_DEFINITIONS, PLAN_TIERS } from "@/lib/plans";
+import { NEWYEAR_COUPON_CODE, NEWYEAR_COUPON_DISCOUNT_CENTS, PLAN_DEFINITIONS, PLAN_TIERS } from "@/lib/plans";
 import { PLAN_TERMS, PlanTermPrice, termToggleLabel, type PlanTerm } from "@/components/billing/plan-term-price";
 import { formatINR } from "@/lib/money";
 import { useScrollReveal } from "@/components/landing/use-scroll-reveal";
@@ -64,7 +64,7 @@ export function PublicPricingTable() {
         </div>
         {term === 1 ? (
           <p className="mt-3 text-sm font-medium text-green-700" data-testid="chris-promo">
-            Use code {CHRIS_COUPON_CODE} for {formatINR(CHRIS_COUPON_DISCOUNT_CENTS)} off any monthly plan — apply it when you subscribe.
+            Use code {NEWYEAR_COUPON_CODE} for {formatINR(NEWYEAR_COUPON_DISCOUNT_CENTS)} off any monthly plan — apply it when you subscribe.
           </p>
         ) : (
           <p className="mt-3 text-xs text-gray-500">Pay once for the whole period, no auto-renewal.</p>

@@ -73,7 +73,7 @@ export default function MarketingLayout({ children }: { children: ReactNode }) {
           </div>
         </>
       )}
-      {/* Not season-gated: CHRIS100 has no expiry, so this stays after the seasonal ribbon is switched off. */}
+      {/* Not season-gated: NEWYEAR100 has no expiry, so this stays after the seasonal ribbon is switched off. */}
       <CouponBanner cta />
       <main id="main-content" className="flex-1">
         {children}

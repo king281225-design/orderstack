@@ -208,9 +208,11 @@ export function tierHasPrepaidTerms(tier: PlanTier): boolean {
   return PREPAID_OFFER_CENTS[tier] !== undefined;
 }
 
-/** CHRIS100 — Rs 100 off one monthly plan purchase, once per restaurant, never on multi-month terms. */
-export const CHRIS_COUPON_CODE = "CHRIS100";
-export const CHRIS_COUPON_DISCOUNT_CENTS = 10_000;
+/** NEWYEAR100 — Rs 100 off one monthly plan purchase, once per restaurant, never on multi-month terms. */
+export const NEWYEAR_COUPON_CODE = "NEWYEAR100";
+/** The code NEWYEAR100 replaced. No longer accepted, but a past use still counts as this restaurant's one use. */
+export const RETIRED_COUPON_CODE = "CHRIS100";
+export const NEWYEAR_COUPON_DISCOUNT_CENTS = 10_000;
 
 /**
  * Actual plan-tier gating (added 2026-09-13 at the user's request — nothing

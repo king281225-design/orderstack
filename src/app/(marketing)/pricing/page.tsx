@@ -36,7 +36,7 @@ const PRICING_FAQS = [
   },
   {
     q: "Is there a discount code?",
-    a: "Yes — use CHRIS100 for ₹100 off any monthly plan, once per restaurant. It applies to monthly plans only and can't be combined with the 3, 6 or 12-month prices, which already include their own saving.",
+    a: "Yes — use NEWYEAR100 for ₹100 off any monthly plan, once per restaurant. It applies to monthly plans only and can't be combined with the 3, 6 or 12-month prices, which already include their own saving.",
   },
   {
     q: "What's the difference between the plans?",

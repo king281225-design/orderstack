@@ -14,7 +14,7 @@ import type { PlanTier } from "@prisma/client";
 
 /**
  * Coupon box for one MONTHLY plan purchase: WELCOME100 (first-ever purchase,
- * src/lib/data/tenants.ts) or CHRIS100 (src/lib/data/plan-orders.ts), both
+ * src/lib/data/tenants.ts) or NEWYEAR100 (src/lib/data/plan-orders.ts), both
  * Rs 100 off. `tier` is whichever card this instance lives on. Which code
  * the text matches is decided by the server, as is whether this restaurant is
  * still allowed to use it — the backend re-checks everything regardless of
